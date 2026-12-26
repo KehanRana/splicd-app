@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { createBill } from "@/app/actions/bills";
-import { saveHostToken } from "@/lib/host-session";
+import { saveHostToken } from "@/lib/bill-session";
 import { formatCents, parseDollarsToCents, parsePercentToBps } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import { type Adjustment, splitBill } from "@/lib/split";
