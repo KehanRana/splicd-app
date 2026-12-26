@@ -1,9 +1,11 @@
 "use server";
 
+import { z } from "zod";
 import { adjustmentToColumns } from "@/lib/adjustments";
-import { createBillSchema, hostAuthSchema } from "@/lib/schemas";
+import { createBillSchema, hostAuthSchema, slugSchema } from "@/lib/schemas";
 import { type ActionResult, runAction } from "@/lib/server/action";
 import { isHost } from "@/lib/server/auth";
+import { type BillSnapshot, getBillSnapshot } from "@/lib/server/bills";
 import { db } from "@/lib/server/supabase";
 import { generateSlug, generateToken, hashToken } from "@/lib/server/tokens";
 
@@ -38,6 +40,14 @@ export async function createBill(input: unknown): Promise<ActionResult<{ slug: s
     }
     throw new Error("Could not generate a unique bill slug");
   });
+}
+
+/**
+ * Fresh copy of a bill for the live page: on (re)subscribe and when the tab wakes up.
+ * Public, like the page itself: knowing the slug is what grants access.
+ */
+export async function refreshBill(input: unknown): Promise<ActionResult<BillSnapshot | null>> {
+  return runAction(z.object({ slug: slugSchema }), input, ({ slug }) => getBillSnapshot(slug));
 }
 
 /** Lets the page tell a valid host link from a stale or mistyped one (FR-10). */
