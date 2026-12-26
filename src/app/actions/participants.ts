@@ -1,6 +1,6 @@
 "use server";
 
-import { LIMITS, joinBillSchema, participantActionSchema, setClaimSchema } from "@/lib/schemas";
+import { LIMITS, joinBillSchema, participantActionSchema, setClaimSchema, setPaidSchema } from "@/lib/schemas";
 import { ActionError, type ActionResult, runAction } from "@/lib/server/action";
 import { canActFor, isHost } from "@/lib/server/auth";
 import { db } from "@/lib/server/supabase";
@@ -75,6 +75,24 @@ export async function setClaim(input: unknown): Promise<ActionResult<null>> {
           .eq("participant_id", participantId)
           .eq("bill_id", billId);
     if (error) throw error;
+    return null;
+  });
+}
+
+/** FR-8, host only: marks a participant as paid or unpaid. The change broadcasts to everyone. */
+export async function setPaid(input: unknown): Promise<ActionResult<null>> {
+  return runAction(setPaidSchema, input, async ({ billId, hostToken, participantId, isPaid }) => {
+    if (!(await isHost(billId, hostToken))) throw new ActionError("unauthorized", "Only the host can mark people as paid.");
+
+    const { data, error } = await db()
+      .from("participants")
+      .update({ is_paid: isPaid })
+      .eq("id", participantId)
+      .eq("bill_id", billId)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ActionError("not_found", "That person is no longer on this bill.");
     return null;
   });
 }

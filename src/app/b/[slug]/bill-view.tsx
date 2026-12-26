@@ -1,20 +1,17 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { joinBill, setClaim } from "@/app/actions/participants";
+import { joinBill, setClaim, setPaid } from "@/app/actions/participants";
 import type { BillSnapshot, SnapshotParticipant } from "@/lib/bill-snapshot";
 import { type ParticipantIdentity, forgetParticipant, personalLink, saveParticipant } from "@/lib/bill-session";
-import { formatBps, formatCents } from "@/lib/money";
+import { formatCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
-import { type Adjustment, type ItemSplit, splitBill } from "@/lib/split";
+import { type ItemSplit, splitBill } from "@/lib/split";
+import { SettlementSection } from "./settlement-section";
 import { CopyButton, SharePanel } from "./share-panel";
 import { useHostSession } from "./use-host-session";
 import { type Connection, useLiveBill } from "./use-live-bill";
 import { useIsClient, useParticipantIdentity } from "./use-participant";
-
-function adjustmentLabel(name: string, adjustment: Adjustment | null) {
-  return adjustment?.kind === "percent" ? `${name} (${formatBps(adjustment.bps)})` : name;
-}
 
 export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   const live = useLiveBill(initial);
@@ -28,7 +25,6 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   const me = identity ? participants.find((p) => p.id === identity.participantId) : undefined;
   const split = splitBill({ ...bill, participants, items, claims });
   const nameOf = new Map(participants.map((p) => [p.id, p.displayName]));
-  const totalOf = new Map(split.participants.map((p) => [p.participantId, p.totalCents]));
 
   function onJoined(participant: JoinedRecord, token: string) {
     saveParticipant(bill.slug, { participantId: participant.id, token });
@@ -57,6 +53,28 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
         "Your personal link is no longer valid on this device. Ask the host for a new one, or join with a different name.",
       );
     } else {
+      setNotice(result.message);
+    }
+  }
+
+  async function togglePaid(participantId: string, isPaid: boolean) {
+    if (host.status !== "host") return;
+    const participant = participants.find((p) => p.id === participantId);
+    if (!participant) return;
+    live.apply({
+      table: "participants",
+      op: "UPDATE",
+      record: {
+        id: participant.id,
+        bill_id: bill.id,
+        display_name: participant.displayName,
+        is_paid: isPaid,
+        created_at: participant.createdAt,
+      },
+    });
+    const result = await setPaid({ billId: bill.id, hostToken: host.hostToken, participantId, isPaid });
+    if (!result.ok) {
+      void live.refresh();
       setNotice(result.message);
     }
   }
@@ -131,60 +149,13 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
         </ul>
       </section>
 
-      <section aria-labelledby="summary-heading">
-        <h2 id="summary-heading" className="mb-2 font-semibold">
-          Summary
-        </h2>
-        {participants.length === 0 ? (
-          <p className="rounded-lg bg-zinc-100 p-4 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
-            No one has joined yet. Share the link so everyone can tap what they had.
-          </p>
-        ) : (
-          <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {participants.map((p) => (
-              <li key={p.id} className="flex min-h-14 items-center justify-between gap-3 px-3">
-                <span className="font-medium">
-                  {p.displayName}
-                  {p.id === me?.id && <span className="font-normal text-zinc-500"> (you)</span>}
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="tabular-nums">{formatCents(totalOf.get(p.id) ?? 0)}</span>
-                  <PaidBadge isPaid={p.isPaid} />
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        <dl className="mt-4 flex flex-col gap-1 text-sm tabular-nums text-zinc-600 dark:text-zinc-400">
-          <div className="flex justify-between">
-            <dt>Items</dt>
-            <dd>{formatCents(split.itemsSubtotalCents)}</dd>
-          </div>
-          {split.surchargeCents > 0 && (
-            <div className="flex justify-between">
-              <dt>{adjustmentLabel("Surcharge", bill.surcharge)}</dt>
-              <dd>{formatCents(split.surchargeCents)}</dd>
-            </div>
-          )}
-          {split.taxCents > 0 && (
-            <div className="flex justify-between">
-              <dt>{adjustmentLabel("Tax", bill.tax)}</dt>
-              <dd>{formatCents(split.taxCents)}</dd>
-            </div>
-          )}
-          {split.discountCents > 0 && (
-            <div className="flex justify-between">
-              <dt>{adjustmentLabel("Discount", bill.discount)}</dt>
-              <dd>−{formatCents(split.discountCents)}</dd>
-            </div>
-          )}
-          <div className="flex justify-between border-t border-zinc-200 pt-2 text-base font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-100">
-            <dt>Total</dt>
-            <dd>{formatCents(split.billTotalCents)}</dd>
-          </div>
-        </dl>
-      </section>
+      <SettlementSection
+        snapshot={live.snapshot}
+        split={split}
+        meId={me?.id}
+        isHost={host.status === "host"}
+        onTogglePaid={togglePaid}
+      />
     </div>
   );
 }
@@ -200,20 +171,6 @@ function ConnectionBadge({ connection }: { connection: Connection }) {
         }`}
       />
       {label}
-    </span>
-  );
-}
-
-function PaidBadge({ isPaid }: { isPaid: boolean }) {
-  return (
-    <span
-      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-        isPaid
-          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
-          : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
-      }`}
-    >
-      {isPaid ? "✓ Paid" : "Unpaid"}
     </span>
   );
 }
