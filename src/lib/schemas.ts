@@ -83,11 +83,11 @@ export const setClaimSchema = z.object({
 
 // Host-only actions (FR-7, FR-8, FR-9) -------------------------------------------------------
 
-const hostAuth = z.object({ billId: idSchema, hostToken: tokenSchema });
+export const hostAuthSchema = z.object({ billId: idSchema, hostToken: tokenSchema });
 
-export const addItemSchema = hostAuth.extend(itemInputSchema.shape);
+export const addItemSchema = hostAuthSchema.extend(itemInputSchema.shape);
 
-export const updateItemSchema = hostAuth
+export const updateItemSchema = hostAuthSchema
   .extend({
     itemId: idSchema,
     name: text(LIMITS.itemNameMax).optional(),
@@ -95,15 +95,15 @@ export const updateItemSchema = hostAuth
   })
   .refine((v) => v.name !== undefined || v.priceCents !== undefined, "Nothing to update");
 
-export const itemActionSchema = hostAuth.extend({ itemId: idSchema });
+export const itemActionSchema = hostAuthSchema.extend({ itemId: idSchema });
 
-export const updateAdjustmentsSchema = hostAuth.extend({
+export const updateAdjustmentsSchema = hostAuthSchema.extend({
   surcharge: optionalAdjustment,
   tax: optionalAdjustment,
   discount: optionalAdjustment,
 });
 
-export const participantActionSchema = hostAuth.extend({ participantId: idSchema });
+export const participantActionSchema = hostAuthSchema.extend({ participantId: idSchema });
 
 export const setPaidSchema = participantActionSchema.extend({ isPaid: z.boolean() });
 
