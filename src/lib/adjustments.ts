@@ -1,5 +1,7 @@
-import type { AdjustmentKind } from "./database.types";
+import type { Enums } from "./database.types";
 import type { Adjustment } from "./split";
+
+type AdjustmentKind = Enums<"adjustment_kind">;
 
 /** Database columns (kind + value) -> split.ts Adjustment. A zero value means "none". */
 export function adjustmentFromColumns(kind: AdjustmentKind, value: number): Adjustment | null {
