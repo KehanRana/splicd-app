@@ -62,7 +62,7 @@ export async function getBillSummaries(slugs: string[]): Promise<BillSummary[]> 
   const { data: bills, error } = await db()
     .from("bills")
     .select(
-      "id, slug, title, payer_name, surcharge_kind, surcharge_value, tax_kind, tax_value, discount_kind, discount_value, updated_at, created_at",
+      "id, slug, title, payer_name, surcharge_kind, surcharge_value, tax_kind, tax_value, discount_kind, discount_value, payid, bank_bsb, bank_account_number, bank_account_name, updated_at, created_at",
     )
     .in("slug", slugs)
     .order("created_at", { ascending: false });

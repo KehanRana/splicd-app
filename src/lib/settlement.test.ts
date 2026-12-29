@@ -12,6 +12,7 @@ const base: BillSnapshot = {
     surcharge: { kind: "percent", bps: 1000 },
     tax: null,
     discount: null,
+    payment: null,
     updatedAt: "2026-12-27T00:00:00+00:00",
   },
   participants: [
@@ -68,6 +69,20 @@ describe("settlementText", () => {
         "Still to collect: $22.00",
         "Tap what you had: https://splicd.app/b/abcdEFGH12",
       ].join("\n"),
+    );
+  });
+
+  it("tells the group chat how to pay the host", () => {
+    const withPayment = {
+      ...base,
+      bill: {
+        ...base.bill,
+        payment: { payId: "0412345678", bank: { bsb: "062000", accountNumber: "12345678", accountName: "K Ran" } },
+      },
+    };
+    const text = settlementText(withPayment, split(withPayment), "https://splicd.app/b/abcdEFGH12");
+    expect(text).toContain(
+      ["Pay Kehan:", "PayID 0412 345 678", "BSB 062-000 · Acc 12345678 · K Ran", "", "Tap what you had:"].join("\n"),
     );
   });
 

@@ -3,6 +3,14 @@
 import { formatBps, formatCents, parseDollarsToCents, parsePercentToBps } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import type { Adjustment } from "@/lib/split";
+import {
+  type PaymentDetails,
+  formatBsb,
+  formatPayId,
+  normalizeAccountNumber,
+  normalizeBsb,
+  normalizePayId,
+} from "@/lib/payment";
 import { errorTextClass, inputClass } from "./styles";
 
 /** Shared by the create-bill form and the host's edit controls. */
@@ -110,6 +118,122 @@ export function AdjustmentFields({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// Payment details ---------------------------------------------------------------------------
+
+export type PaymentDraft = { payId: string; bsb: string; accountNumber: string; accountName: string };
+export type PaymentErrors = Partial<Record<keyof PaymentDraft, string>>;
+
+export const EMPTY_PAYMENT: PaymentDraft = { payId: "", bsb: "", accountNumber: "", accountName: "" };
+
+export function draftFromPayment(payment: PaymentDetails | null): PaymentDraft {
+  return {
+    payId: payment?.payId ? formatPayId(payment.payId) : "",
+    bsb: payment?.bank ? formatBsb(payment.bank.bsb) : "",
+    accountNumber: payment?.bank?.accountNumber ?? "",
+    accountName: payment?.bank?.accountName ?? "",
+  };
+}
+
+/**
+ * Turns what was typed into PaymentDetails (null when everything is blank). A bank account
+ * is optional, but once any of its fields is filled, all three are needed.
+ */
+export function parsePaymentDraft(draft: PaymentDraft): { value: PaymentDetails | null; errors: PaymentErrors } {
+  const errors: PaymentErrors = {};
+  let payId: string | null = null;
+  if (draft.payId.trim()) {
+    payId = normalizePayId(draft.payId);
+    if (!payId) errors.payId = "Enter an email, Australian mobile or ABN";
+  }
+
+  let bank: PaymentDetails["bank"] = null;
+  const anyBank = [draft.bsb, draft.accountNumber, draft.accountName].some((v) => v.trim());
+  if (anyBank) {
+    const bsb = normalizeBsb(draft.bsb);
+    const accountNumber = normalizeAccountNumber(draft.accountNumber);
+    const accountName = draft.accountName.trim();
+    if (!bsb) errors.bsb = "A BSB has 6 digits, like 062-000";
+    if (!accountNumber) errors.accountNumber = "An account number has 4 to 10 digits";
+    if (!accountName) errors.accountName = "Add the name on the account";
+    else if (accountName.length > 60) errors.accountName = "Must be 60 characters or fewer";
+    if (bsb && accountNumber && accountName && accountName.length <= 60) bank = { bsb, accountNumber, accountName };
+  }
+
+  return { value: payId || bank ? { payId, bank } : null, errors };
+}
+
+export function PaymentFields({
+  idPrefix,
+  draft,
+  errors,
+  onChange,
+}: {
+  idPrefix: string;
+  draft: PaymentDraft;
+  /** Only the errors to show right now. */
+  errors: PaymentErrors;
+  onChange: (patch: Partial<PaymentDraft>) => void;
+}) {
+  const field = (key: keyof PaymentDraft) => ({
+    id: `${idPrefix}-${key}`,
+    value: draft[key],
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onChange({ [key]: e.target.value }),
+    autoComplete: "off",
+    "aria-invalid": !!errors[key],
+    "aria-describedby": errors[key] ? `${idPrefix}-${key}-error` : undefined,
+  });
+  const error = (key: keyof PaymentDraft) =>
+    errors[key] ? (
+      <p id={`${idPrefix}-${key}-error`} className={errorTextClass}>
+        {errors[key]}
+      </p>
+    ) : null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-xs text-ink-3">Everyone with the bill link can see these.</p>
+      <div>
+        <label htmlFor={`${idPrefix}-payId`} className="mb-2 block text-sm font-medium text-ink">
+          PayID
+        </label>
+        <input {...field("payId")} className={inputClass} placeholder="Email, mobile or ABN" inputMode="email" />
+        {error("payId")}
+      </div>
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 text-sm font-medium text-ink">Or a bank account</legend>
+        <div className="flex gap-2">
+          <div className="w-28 shrink-0">
+            <label htmlFor={`${idPrefix}-bsb`} className="mb-1 block text-xs text-ink-2">
+              BSB
+            </label>
+            <input {...field("bsb")} className={`${inputClass} font-mono tabular-nums`} placeholder="062-000" inputMode="numeric" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <label htmlFor={`${idPrefix}-accountNumber`} className="mb-1 block text-xs text-ink-2">
+              Account number
+            </label>
+            <input
+              {...field("accountNumber")}
+              className={`${inputClass} font-mono tabular-nums`}
+              placeholder="12345678"
+              inputMode="numeric"
+            />
+          </div>
+        </div>
+        {error("bsb")}
+        {error("accountNumber")}
+        <div>
+          <label htmlFor={`${idPrefix}-accountName`} className="mb-1 block text-xs text-ink-2">
+            Account name
+          </label>
+          <input {...field("accountName")} className={inputClass} placeholder="Name on the account" maxLength={60} />
+          {error("accountName")}
+        </div>
+      </fieldset>
     </div>
   );
 }

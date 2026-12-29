@@ -10,8 +10,12 @@ import {
   AdjustmentFields,
   type AdjustmentDrafts,
   EMPTY_ADJUSTMENTS,
+  EMPTY_PAYMENT,
+  type PaymentDraft,
+  PaymentFields,
   type ParsedAdjustment,
   parseAdjustments,
+  parsePaymentDraft,
 } from "@/app/form-controls";
 import { errorTextClass, inputClass, moneyInputClass, primaryButtonClass } from "@/app/styles";
 import { formatCents, parseDollarsToCents } from "@/lib/money";
@@ -25,11 +29,13 @@ export function CreateBillForm() {
   const formId = useId();
   const nextKey = useRef(2);
   const itemNameRefs = useRef(new Map<number, HTMLInputElement>());
+  const paymentRef = useRef<HTMLDetailsElement>(null);
 
   const [title, setTitle] = useState("");
   const [payerName, setPayerName] = useState("");
   const [items, setItems] = useState<ItemDraft[]>([{ key: 1, name: "", price: "" }]);
   const [adjustments, setAdjustments] = useState<AdjustmentDrafts>(EMPTY_ADJUSTMENTS);
+  const [payment, setPayment] = useState<PaymentDraft>(EMPTY_PAYMENT);
   const [showErrors, setShowErrors] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -39,6 +45,8 @@ export function CreateBillForm() {
     .filter((item) => item.name.trim() !== "" || item.price.trim() !== "")
     .map((item) => ({ ...item, priceCents: parseDollarsToCents(item.price) }));
   const parsedAdjustments = parseAdjustments(adjustments);
+  const parsedPayment = parsePaymentDraft(payment);
+  const paymentHasErrors = Object.keys(parsedPayment.errors).length > 0;
 
   const errors = {
     title: title.trim() === "" ? "Give the bill a name" : null,
@@ -53,7 +61,8 @@ export function CreateBillForm() {
   const hasErrors =
     Object.values(errors).some(Boolean) ||
     itemErrors.size > 0 ||
-    Object.values(parsedAdjustments).includes("invalid");
+    Object.values(parsedAdjustments).includes("invalid") ||
+    paymentHasErrors;
 
   // Same maths as the bill page, so the preview total always matches.
   const preview = (() => {
@@ -89,6 +98,8 @@ export function CreateBillForm() {
     event.preventDefault();
     setShowErrors(true);
     setServerError(null);
+    // Open the payment section if the problem is inside it, so it can't hide while blocking.
+    if (paymentHasErrors && paymentRef.current) paymentRef.current.open = true;
     if (hasErrors) return;
 
     const asInput = (a: ParsedAdjustment) => (a === "invalid" ? null : a);
@@ -100,6 +111,7 @@ export function CreateBillForm() {
         surcharge: asInput(parsedAdjustments.surcharge),
         tax: asInput(parsedAdjustments.tax),
         discount: asInput(parsedAdjustments.discount),
+        payment: parsedPayment.value,
       });
       if (!result.ok) {
         setServerError(result.message);
@@ -241,6 +253,28 @@ export function CreateBillForm() {
             drafts={adjustments}
             parsed={parsedAdjustments}
             onChange={(key, patch) => setAdjustments((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))}
+          />
+        </div>
+      </details>
+
+      <details ref={paymentRef} className="group rounded-xl border border-line bg-surface">
+        <summary className="flex h-12 cursor-pointer list-none items-center justify-between rounded-xl px-4 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
+          <span>
+            How friends pay you <span className="font-normal text-ink-3">(optional)</span>
+          </span>
+          <ChevronDown
+            size={16}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className="text-ink-3 transition-transform duration-200 ease-out group-open:rotate-180"
+          />
+        </summary>
+        <div className="border-t border-line p-4">
+          <PaymentFields
+            idPrefix={`${formId}-pay`}
+            draft={payment}
+            errors={showErrors ? parsedPayment.errors : {}}
+            onChange={(patch) => setPayment((prev) => ({ ...prev, ...patch }))}
           />
         </div>
       </details>

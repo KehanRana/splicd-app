@@ -53,6 +53,29 @@ describe("createBillSchema", () => {
   });
 });
 
+describe("payment details", () => {
+  const base = { title: "Dinner", payerName: "Kehan", items: [{ name: "x", priceCents: 100 }] };
+
+  it("normalises a PayID and bank account", () => {
+    const parsed = createBillSchema.parse({
+      ...base,
+      payment: { payId: "+61 412 345 678", bank: { bsb: "062-000", accountNumber: "1234 5678", accountName: " K Ran " } },
+    });
+    expect(parsed.payment).toEqual({
+      payId: "0412345678",
+      bank: { bsb: "062000", accountNumber: "12345678", accountName: "K Ran" },
+    });
+  });
+
+  it("rejects a bad PayID, BSB or missing account name", () => {
+    const bad = (payment: unknown) => createBillSchema.safeParse({ ...base, payment }).success;
+    expect(bad({ payId: "not a payid" })).toBe(false);
+    expect(bad({ bank: { bsb: "06200", accountNumber: "12345678", accountName: "K" } })).toBe(false);
+    expect(bad({ bank: { bsb: "062000", accountNumber: "12345678", accountName: "  " } })).toBe(false);
+    expect(bad(null)).toBe(true);
+  });
+});
+
 describe("other schemas", () => {
   it("joinBillSchema needs a uuid and a name", () => {
     expect(joinBillSchema.safeParse({ billId: ID, displayName: "Sam" }).success).toBe(true);

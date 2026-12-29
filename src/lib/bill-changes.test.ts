@@ -14,6 +14,7 @@ const snapshot: BillSnapshot = {
     surcharge: null,
     tax: null,
     discount: null,
+    payment: null,
     updatedAt: "2026-12-27T00:00:00+00:00",
   },
   participants: [
@@ -114,6 +115,31 @@ describe("applyBillChange", () => {
       tax: null,
       discount: { kind: "fixed", cents: 500 },
     });
+  });
+
+  it("picks up payment details from a bill update", () => {
+    const next = applyBillChange(snapshot, {
+      table: "bills",
+      op: "UPDATE",
+      record: {
+        id: BILL,
+        slug: "abcdEFGH12",
+        title: "Dinner",
+        payer_name: "Kehan",
+        surcharge_kind: "fixed",
+        surcharge_value: 0,
+        tax_kind: "fixed",
+        tax_value: 0,
+        discount_kind: "fixed",
+        discount_value: 0,
+        payid: "kehan@example.com",
+        bank_bsb: null,
+        bank_account_number: null,
+        bank_account_name: null,
+        updated_at: "2026-12-27T01:00:00+00:00",
+      },
+    });
+    expect(next.bill.payment).toEqual({ payId: "kehan@example.com", bank: null });
   });
 
   it("ignores changes for other bills", () => {

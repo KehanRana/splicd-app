@@ -11,6 +11,7 @@ const snapshot: BillSnapshot = {
     surcharge: { kind: "percent", bps: 1000 },
     tax: null,
     discount: { kind: "fixed", cents: 200 },
+    payment: null,
     updatedAt: "2026-12-27T00:00:00+00:00",
   },
   participants: [{ id: "p1", displayName: "Alex", isPaid: false, createdAt: "2026-12-27T00:00:01+00:00" }],

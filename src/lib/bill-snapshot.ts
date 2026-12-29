@@ -4,6 +4,7 @@
  */
 import { adjustmentFromColumns } from "./adjustments";
 import type { Tables } from "./database.types";
+import { type PaymentDetails, paymentFromColumns } from "./payment";
 import type { Adjustment } from "./split";
 
 export interface SnapshotBill {
@@ -14,6 +15,8 @@ export interface SnapshotBill {
   surcharge: Adjustment | null;
   tax: Adjustment | null;
   discount: Adjustment | null;
+  /** How friends pay the host, if they've said. Visible to everyone with the link. */
+  payment: PaymentDetails | null;
   updatedAt: string;
 }
 export interface SnapshotParticipant {
@@ -43,7 +46,7 @@ export interface BillSnapshot {
 }
 
 export const BILL_COLUMNS =
-  "id, slug, title, payer_name, surcharge_kind, surcharge_value, tax_kind, tax_value, discount_kind, discount_value, updated_at";
+  "id, slug, title, payer_name, surcharge_kind, surcharge_value, tax_kind, tax_value, discount_kind, discount_value, payid, bank_bsb, bank_account_number, bank_account_name, updated_at";
 export const PARTICIPANT_COLUMNS = "id, display_name, is_paid, created_at";
 export const ITEM_COLUMNS = "id, name, price_cents, position, created_at";
 export const CLAIM_COLUMNS = "item_id, participant_id";
@@ -60,6 +63,10 @@ type BillRow = Pick<
   | "tax_value"
   | "discount_kind"
   | "discount_value"
+  | "payid"
+  | "bank_bsb"
+  | "bank_account_number"
+  | "bank_account_name"
   | "updated_at"
 >;
 type ParticipantRow = Pick<Tables<"participants">, "id" | "display_name" | "is_paid" | "created_at">;
@@ -75,6 +82,7 @@ export function billFromRow(row: BillRow): SnapshotBill {
     surcharge: adjustmentFromColumns(row.surcharge_kind, row.surcharge_value),
     tax: adjustmentFromColumns(row.tax_kind, row.tax_value),
     discount: adjustmentFromColumns(row.discount_kind, row.discount_value),
+    payment: paymentFromColumns(row),
     updatedAt: row.updated_at,
   };
 }

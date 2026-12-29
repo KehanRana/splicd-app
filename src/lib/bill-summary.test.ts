@@ -11,6 +11,7 @@ const snapshot: BillSnapshot = {
     surcharge: null,
     tax: null,
     discount: null,
+    payment: null,
     updatedAt: "2026-12-27T00:00:00+00:00",
   },
   participants: [

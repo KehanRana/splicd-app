@@ -3,6 +3,7 @@
  * supabase/migrations, so bad input is rejected with a friendly message before it gets there.
  */
 import { z } from "zod";
+import { normalizeAccountNumber, normalizeBsb, normalizePayId } from "./payment";
 import type { Adjustment } from "./split";
 
 export const LIMITS = {
@@ -46,6 +47,30 @@ export const itemInputSchema = z.object({
   priceCents: centsSchema,
 });
 
+/** How friends pay the host. Values come back normalised (digits only, lower-case email). */
+export const paymentSchema = z.object({
+  payId: z
+    .string()
+    .refine((v) => normalizePayId(v) !== null, "Enter an email, Australian mobile or ABN")
+    .transform((v) => normalizePayId(v)!)
+    .nullable()
+    .optional(),
+  bank: z
+    .object({
+      bsb: z
+        .string()
+        .refine((v) => normalizeBsb(v) !== null, "A BSB has 6 digits, like 062-000")
+        .transform((v) => normalizeBsb(v)!),
+      accountNumber: z
+        .string()
+        .refine((v) => normalizeAccountNumber(v) !== null, "An account number has 4 to 10 digits")
+        .transform((v) => normalizeAccountNumber(v)!),
+      accountName: text(60),
+    })
+    .nullable()
+    .optional(),
+});
+
 // Bill creation (FR-1) -----------------------------------------------------------------------
 
 export const createBillSchema = z.object({
@@ -58,6 +83,7 @@ export const createBillSchema = z.object({
   surcharge: optionalAdjustment,
   tax: optionalAdjustment,
   discount: optionalAdjustment,
+  payment: paymentSchema.nullable().optional(),
 });
 
 // Participants and claims (FR-3, FR-4) -------------------------------------------------------
@@ -104,6 +130,9 @@ export const updateAdjustmentsSchema = hostAuthSchema.extend({
 });
 
 export const participantActionSchema = hostAuthSchema.extend({ participantId: idSchema });
+
+/** null clears the payment details. */
+export const updatePaymentSchema = hostAuthSchema.extend({ payment: paymentSchema.nullable() });
 
 export const setPaidSchema = participantActionSchema.extend({ isPaid: z.boolean() });
 

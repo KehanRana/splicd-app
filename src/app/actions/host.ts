@@ -2,6 +2,7 @@
 
 import { adjustmentToColumns } from "@/lib/adjustments";
 import { BILL_COLUMNS } from "@/lib/bill-snapshot";
+import { paymentToColumns } from "@/lib/payment";
 import type { Tables, TablesUpdate } from "@/lib/database.types";
 import {
   LIMITS,
@@ -10,6 +11,7 @@ import {
   participantActionSchema,
   updateAdjustmentsSchema,
   updateItemSchema,
+  updatePaymentSchema,
 } from "@/lib/schemas";
 import { ActionError, type ActionResult, runAction } from "@/lib/server/action";
 import { requireHost } from "@/lib/server/auth";
@@ -152,6 +154,17 @@ export async function updateAdjustments(input: unknown): Promise<ActionResult<Bi
     if (Object.keys(patch).length === 0) throw new ActionError("invalid_input", "Nothing to update.");
 
     const { data, error } = await db().from("bills").update(patch).eq("id", billId).select(BILL_COLUMNS).single();
+    if (error) throw error;
+    return data;
+  });
+}
+
+/** How friends pay the host. null clears it. Everyone with the link sees it, live. */
+export async function updatePayment(input: unknown): Promise<ActionResult<BillRecord>> {
+  return runAction(updatePaymentSchema, input, async ({ billId, hostToken, payment }) => {
+    await requireHost(billId, hostToken);
+    const columns = paymentToColumns(payment && { payId: payment.payId ?? null, bank: payment.bank ?? null });
+    const { data, error } = await db().from("bills").update(columns).eq("id", billId).select(BILL_COLUMNS).single();
     if (error) throw error;
     return data;
   });

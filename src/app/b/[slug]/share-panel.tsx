@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useFeedback } from "@/app/feedback";
 import { primaryButtonClass, secondaryButtonClass } from "@/app/styles";
@@ -41,6 +41,35 @@ export function SharePanel({ slug, host }: { slug: string; host: HostSession }) 
   );
 }
 
+/**
+ * Copies text to the clipboard and remembers that it did for two seconds. Where the browser
+ * blocks the clipboard (some in-app browsers), it shows the text to copy by hand instead.
+ */
+function useCopy() {
+  const { showText } = useFeedback();
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  async function copy(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      void showText({
+        title: "Copy it from here",
+        body: "This browser won't let splicd copy for you. Press and hold the text, then choose Copy.",
+        text: value,
+      });
+    }
+  }
+
+  return { copied, copy };
+}
+
 export function CopyButton({
   text,
   label,
@@ -52,35 +81,54 @@ export function CopyButton({
   primary?: boolean;
   className?: string;
 }) {
-  const { showText } = useFeedback();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  async function copy() {
-    const value = text();
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard can be blocked (e.g. some in-app browsers); let the person copy it by hand.
-      void showText({
-        title: "Copy it from here",
-        body: "This browser won't let splicd copy for you. Press and hold the text, then choose Copy.",
-        text: value,
-      });
-    }
-  }
-
+  const { copied, copy } = useCopy();
   return (
-    <button type="button" onClick={copy} className={`${primary ? primaryButtonClass : secondaryButtonClass} ${className}`}>
+    <button
+      type="button"
+      onClick={() => copy(text())}
+      className={`${primary ? primaryButtonClass : secondaryButtonClass} ${className}`}
+    >
       <span aria-live="polite" className="inline-flex items-center gap-2">
         {copied && <Check size={16} strokeWidth={1.5} aria-hidden="true" />}
         {copied ? "Copied" : label}
       </span>
     </button>
+  );
+}
+
+/** A labelled value with a copy icon, e.g. a PayID or BSB. `copyValue` defaults to `value`. */
+export function CopyField({
+  label,
+  value,
+  copyValue = value,
+  mono = true,
+}: {
+  label: string;
+  value: string;
+  copyValue?: string;
+  mono?: boolean;
+}) {
+  const { copied, copy } = useCopy();
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0">
+        <p className="text-xs text-ink-3">{label}</p>
+        <p className={`break-all text-ink ${mono ? "font-mono tabular-nums" : ""}`}>{value}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => copy(copyValue)}
+        aria-label={copied ? `Copied ${label}` : `Copy ${label}`}
+        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line-strong transition-colors duration-150 hover:bg-raised ${
+          copied ? "text-ok" : "text-ink-2"
+        }`}
+      >
+        {copied ? (
+          <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+        ) : (
+          <Copy size={16} strokeWidth={1.5} aria-hidden="true" />
+        )}
+      </button>
+    </div>
   );
 }

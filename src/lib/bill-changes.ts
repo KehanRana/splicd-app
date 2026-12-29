@@ -28,6 +28,11 @@ const billRecord = z.object({
   tax_value: z.number(),
   discount_kind: kind,
   discount_value: z.number(),
+  // Optional so a broadcast from before the payment migration still parses.
+  payid: z.string().nullish(),
+  bank_bsb: z.string().nullish(),
+  bank_account_number: z.string().nullish(),
+  bank_account_name: z.string().nullish(),
   updated_at: z.string(),
 });
 const participantRecord = z.object({
@@ -69,7 +74,17 @@ export function applyBillChange(snapshot: BillSnapshot, change: BillChange): Bil
     case "bills": {
       // A deleted bill is handled by the caller; there is nothing left to show.
       if (change.record.id !== billId || change.op === "DELETE") return snapshot;
-      return { ...snapshot, bill: billFromRow(change.record) };
+      const r = change.record;
+      return {
+        ...snapshot,
+        bill: billFromRow({
+          ...r,
+          payid: r.payid ?? null,
+          bank_bsb: r.bank_bsb ?? null,
+          bank_account_number: r.bank_account_number ?? null,
+          bank_account_name: r.bank_account_name ?? null,
+        }),
+      };
     }
 
     case "participants": {

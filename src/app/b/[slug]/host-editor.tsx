@@ -1,7 +1,15 @@
 "use client";
 
 import { useId, useState, useTransition } from "react";
-import { addItem, deleteItem, duplicateItem, removeParticipant, updateAdjustments, updateItem } from "@/app/actions/host";
+import {
+  addItem,
+  deleteItem,
+  duplicateItem,
+  removeParticipant,
+  updateAdjustments,
+  updateItem,
+  updatePayment,
+} from "@/app/actions/host";
 import { joinBill, reissueParticipantLink } from "@/app/actions/participants";
 import { useFeedback } from "@/app/feedback";
 import {
@@ -9,6 +17,9 @@ import {
   type AdjustmentDrafts,
   EMPTY_ADJUSTMENTS,
   draftFromAdjustment,
+  draftFromPayment,
+  PaymentFields,
+  parsePaymentDraft,
   parseAdjustments,
 } from "@/app/form-controls";
 import { errorTextClass, inputClass, moneyInputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
@@ -71,6 +82,7 @@ export function HostEditor(props: Props) {
     <div className="flex flex-col gap-8">
       <ItemsEditor {...props} run={run} />
       <AdjustmentsEditor {...props} run={run} />
+      <PaymentEditor {...props} run={run} />
       <PeopleEditor {...props} run={run} />
     </div>
   );
@@ -369,6 +381,53 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
         />
         <button type="submit" disabled={!changed || invalid || pending} className={`${primaryButton} mt-3`}>
           {pending ? "Saving…" : "Save changes"}
+        </button>
+      </form>
+    </section>
+  );
+}
+
+// Payment details ---------------------------------------------------------------------------
+
+function PaymentEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) {
+  const { bill } = snapshot;
+  const id = useId();
+  const { toast } = useFeedback();
+  const [draft, setDraft] = useState(() => draftFromPayment(bill.payment));
+  const [showErrors, setShowErrors] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const parsed = parsePaymentDraft(draft);
+  const hasErrors = Object.keys(parsed.errors).length > 0;
+  // Both sides are built in the same key order, so JSON comparison is enough.
+  const changed = JSON.stringify(parsed.value) !== JSON.stringify(bill.payment);
+
+  function save(event: React.FormEvent) {
+    event.preventDefault();
+    setShowErrors(true);
+    if (hasErrors) return;
+    startTransition(async () => {
+      await run(updatePayment({ billId: bill.id, hostToken, payment: parsed.value }), (record) => {
+        apply({ table: "bills", op: "UPDATE", record });
+        toast(parsed.value ? "Saved payment details" : "Removed payment details");
+        setShowErrors(false);
+      });
+    });
+  }
+
+  return (
+    <section aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`} className={headingClass}>
+        How friends pay you
+      </h2>
+      <form onSubmit={save} noValidate className={cardClass}>
+        <PaymentFields
+          idPrefix={id}
+          draft={draft}
+          errors={showErrors ? parsed.errors : {}}
+          onChange={(patch) => setDraft((prev) => ({ ...prev, ...patch }))}
+        />
+        <button type="submit" disabled={!changed || pending} className={`${primaryButton} mt-4`}>
+          {pending ? "Saving…" : "Save payment details"}
         </button>
       </form>
     </section>

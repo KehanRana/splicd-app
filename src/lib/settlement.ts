@@ -1,6 +1,7 @@
 /** Settlement figures and the plain-text summary for pasting into a group chat (Flow C, FR-9). */
 import type { BillSnapshot } from "./bill-snapshot";
 import { formatCents } from "./money";
+import { paymentLines } from "./payment";
 import type { SplitResult } from "./split";
 
 /** True if this participant is the person who paid. Matches by name, like the join form's uniqueness check. */
@@ -65,6 +66,8 @@ export function settlementText(snapshot: BillSnapshot, split: SplitResult, link:
   lines.push("");
   if (split.unclaimedTotalCents > 0) lines.push(`Still unclaimed: ${formatCents(split.unclaimedTotalCents)}`);
   if (rows.some((r) => !r.isPayer)) lines.push(`Still to collect: ${formatCents(outstandingCents)}`);
+  const pay = paymentLines(bill.payerName, bill.payment);
+  if (pay.length > 0) lines.push("", ...pay, "");
   lines.push(`Tap what you had: ${link}`);
   return lines.join("\n");
 }

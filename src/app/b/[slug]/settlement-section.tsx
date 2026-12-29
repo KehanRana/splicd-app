@@ -5,9 +5,10 @@ import { Docket, DocketLine } from "@/app/docket";
 import type { BillSnapshot } from "@/lib/bill-snapshot";
 import { shareLink } from "@/lib/bill-session";
 import { formatBps, formatCents } from "@/lib/money";
+import { type PaymentDetails, formatBsb, formatPayId, hasPaymentDetails } from "@/lib/payment";
 import { settle, settlementText } from "@/lib/settlement";
 import type { Adjustment, SplitResult } from "@/lib/split";
-import { CopyButton } from "./share-panel";
+import { CopyButton, CopyField } from "./share-panel";
 
 function adjustmentLabel(name: string, adjustment: Adjustment | null) {
   return adjustment?.kind === "percent" ? `${name} ${formatBps(adjustment.bps)}` : name;
@@ -117,6 +118,15 @@ export function SettlementSection({
         </dl>
       </Docket>
 
+      {hasPaymentDetails(bill.payment) && (
+        <PayCard
+          payerName={bill.payerName}
+          payment={bill.payment}
+          reference={bill.title}
+          myShareCents={myShareCents(settlement.rows.find((r) => r.participantId === meId))}
+        />
+      )}
+
       <CopyButton
         text={() => settlementText(snapshot, split, shareLink(bill.slug))}
         label="Copy summary for the group chat"
@@ -159,5 +169,48 @@ function PaidStatus({
       {isPaid && <Check size={14} strokeWidth={1.5} aria-hidden="true" />}
       {isPaid ? "Paid" : "Unpaid"}
     </span>
+  );
+}
+
+/** Many Australian banks cap a payment reference at 18 characters. */
+const REFERENCE_MAX = 18;
+
+/** What this device still owes, if it's a participant who hasn't paid and isn't the payer. */
+function myShareCents(row: { totalCents: number; isPaid: boolean; isPayer: boolean } | undefined) {
+  return row && !row.isPaid && !row.isPayer && row.totalCents > 0 ? row.totalCents : null;
+}
+
+/** Where to send the money, with a copy button for each detail a banking app asks for. */
+function PayCard({
+  payerName,
+  payment,
+  reference,
+  myShareCents,
+}: {
+  payerName: string;
+  payment: PaymentDetails;
+  reference: string;
+  myShareCents: number | null;
+}) {
+  const ref = reference.length > REFERENCE_MAX ? reference.slice(0, REFERENCE_MAX).trimEnd() : reference;
+  return (
+    <section aria-labelledby="pay-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <h3 id="pay-heading" className="font-medium text-ink">
+        Pay {payerName}
+      </h3>
+      {myShareCents !== null && (
+        // Banking apps want a plain number, so copy "12.01" rather than "$12.01".
+        <CopyField label="Your share" value={formatCents(myShareCents)} copyValue={(myShareCents / 100).toFixed(2)} />
+      )}
+      {payment.payId && <CopyField label="PayID" value={formatPayId(payment.payId)} copyValue={payment.payId} />}
+      {payment.bank && (
+        <>
+          <CopyField label="BSB" value={formatBsb(payment.bank.bsb)} copyValue={payment.bank.bsb} />
+          <CopyField label="Account number" value={payment.bank.accountNumber} />
+          <CopyField label="Account name" value={payment.bank.accountName} mono={false} />
+        </>
+      )}
+      <CopyField label="Reference" value={ref} mono={false} />
+    </section>
   );
 }

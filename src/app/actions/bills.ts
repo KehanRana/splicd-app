@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { adjustmentToColumns } from "@/lib/adjustments";
 import type { BillSummary } from "@/lib/bill-summary";
+import { paymentToColumns } from "@/lib/payment";
 import { createBillSchema, hostAuthSchema, slugSchema } from "@/lib/schemas";
 import { type ActionResult, runAction } from "@/lib/server/action";
 import { isHost } from "@/lib/server/auth";
@@ -21,6 +22,7 @@ export async function createBill(input: unknown): Promise<ActionResult<{ slug: s
     const surcharge = adjustmentToColumns(data.surcharge);
     const tax = adjustmentToColumns(data.tax);
     const discount = adjustmentToColumns(data.discount);
+    const payment = paymentToColumns(data.payment && { payId: data.payment.payId ?? null, bank: data.payment.bank ?? null });
 
     // A slug collision is astronomically unlikely (62^10), but retry rather than fail if it happens.
     for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt++) {
@@ -37,6 +39,10 @@ export async function createBill(input: unknown): Promise<ActionResult<{ slug: s
         p_tax_value: tax.value,
         p_discount_kind: discount.kind,
         p_discount_value: discount.value,
+        p_payid: payment.payid ?? undefined,
+        p_bank_bsb: payment.bank_bsb ?? undefined,
+        p_bank_account_number: payment.bank_account_number ?? undefined,
+        p_bank_account_name: payment.bank_account_name ?? undefined,
       });
       if (!error) return { slug, hostToken };
       if (!(error.code === "23505" && error.message.includes("bills_slug_key"))) throw error;
