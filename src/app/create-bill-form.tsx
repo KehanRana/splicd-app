@@ -4,34 +4,12 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { createBill } from "@/app/actions/bills";
 import { saveHostToken } from "@/lib/bill-session";
-import { formatCents, parseDollarsToCents, parsePercentToBps } from "@/lib/money";
+import { AdjustmentFields, type AdjustmentDrafts, EMPTY_ADJUSTMENTS, type ParsedAdjustment, inputClass, parseAdjustments } from "@/app/form-controls";
+import { formatCents, parseDollarsToCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
-import { type Adjustment, splitBill } from "@/lib/split";
+import { splitBill } from "@/lib/split";
 
-type AdjustmentKey = "surcharge" | "tax" | "discount";
-type AdjustmentDraft = { kind: Adjustment["kind"]; value: string };
 type ItemDraft = { key: number; name: string; price: string };
-
-const ADJUSTMENTS: Array<{ key: AdjustmentKey; label: string; hint: string }> = [
-  { key: "surcharge", label: "Surcharge", hint: "e.g. weekend or card surcharge" },
-  { key: "tax", label: "Tax (GST)", hint: "only if not already in the prices" },
-  { key: "discount", label: "Discount", hint: "e.g. voucher or happy hour" },
-];
-
-const inputClass =
-  "h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 placeholder:text-zinc-400 " +
-  "focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 " +
-  "aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
-
-function parseAdjustment(draft: AdjustmentDraft): Adjustment | null | "invalid" {
-  if (draft.value.trim() === "") return null;
-  if (draft.kind === "percent") {
-    const bps = parsePercentToBps(draft.value);
-    return bps === null || bps > LIMITS.maxBps ? "invalid" : bps === 0 ? null : { kind: "percent", bps };
-  }
-  const cents = parseDollarsToCents(draft.value);
-  return cents === null || cents > LIMITS.maxCents ? "invalid" : cents === 0 ? null : { kind: "fixed", cents };
-}
 
 export function CreateBillForm() {
   const router = useRouter();
@@ -42,11 +20,7 @@ export function CreateBillForm() {
   const [title, setTitle] = useState("");
   const [payerName, setPayerName] = useState("");
   const [items, setItems] = useState<ItemDraft[]>([{ key: 1, name: "", price: "" }]);
-  const [adjustments, setAdjustments] = useState<Record<AdjustmentKey, AdjustmentDraft>>({
-    surcharge: { kind: "percent", value: "" },
-    tax: { kind: "percent", value: "" },
-    discount: { kind: "fixed", value: "" },
-  });
+  const [adjustments, setAdjustments] = useState<AdjustmentDrafts>(EMPTY_ADJUSTMENTS);
   const [showErrors, setShowErrors] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -55,11 +29,7 @@ export function CreateBillForm() {
   const parsedItems = items
     .filter((item) => item.name.trim() !== "" || item.price.trim() !== "")
     .map((item) => ({ ...item, priceCents: parseDollarsToCents(item.price) }));
-  const parsedAdjustments = {
-    surcharge: parseAdjustment(adjustments.surcharge),
-    tax: parseAdjustment(adjustments.tax),
-    discount: parseAdjustment(adjustments.discount),
-  };
+  const parsedAdjustments = parseAdjustments(adjustments);
 
   const errors = {
     title: title.trim() === "" ? "Give the bill a name" : null,
@@ -81,7 +51,7 @@ export function CreateBillForm() {
     const priced = parsedItems.flatMap((item) =>
       item.priceCents === null ? [] : [{ id: String(item.key), priceCents: item.priceCents }],
     );
-    const valid = (a: Adjustment | null | "invalid") => (a === "invalid" ? null : a);
+    const valid = (a: ParsedAdjustment) => (a === "invalid" ? null : a);
     return splitBill({
       participants: [],
       items: priced,
@@ -112,7 +82,7 @@ export function CreateBillForm() {
     setServerError(null);
     if (hasErrors) return;
 
-    const asInput = (a: Adjustment | null | "invalid") => (a === "invalid" ? null : a);
+    const asInput = (a: ParsedAdjustment) => (a === "invalid" ? null : a);
     startTransition(async () => {
       const result = await createBill({
         title,
@@ -250,51 +220,13 @@ export function CreateBillForm() {
             ▾
           </span>
         </summary>
-        <div className="flex flex-col gap-4 border-t border-zinc-200 p-3 dark:border-zinc-800">
-          {ADJUSTMENTS.map(({ key, label, hint }) => {
-            const draft = adjustments[key];
-            const invalid = parsedAdjustments[key] === "invalid";
-            const setDraft = (patch: Partial<AdjustmentDraft>) =>
-              setAdjustments((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
-            return (
-              <div key={key}>
-                <label htmlFor={`${formId}-${key}`} className="block text-sm font-medium">
-                  {label}
-                </label>
-                <p className="mb-1 text-xs text-zinc-500">{hint}</p>
-                <div className="flex gap-2">
-                  <div role="group" aria-label={`${label} type`} className="flex shrink-0 rounded-lg border border-zinc-300 p-0.5 dark:border-zinc-700">
-                    {(["percent", "fixed"] as const).map((kind) => (
-                      <button
-                        key={kind}
-                        type="button"
-                        onClick={() => setDraft({ kind })}
-                        aria-pressed={draft.kind === kind}
-                        className="h-10 w-11 rounded-md text-sm font-medium text-zinc-600 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:text-zinc-400 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
-                      >
-                        {kind === "percent" ? "%" : "$"}
-                      </button>
-                    ))}
-                  </div>
-                  <input
-                    id={`${formId}-${key}`}
-                    className={`${inputClass} text-right tabular-nums`}
-                    value={draft.value}
-                    onChange={(e) => setDraft({ value: e.target.value })}
-                    placeholder={draft.kind === "percent" ? "10" : "0.00"}
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-invalid={invalid}
-                  />
-                </div>
-                {invalid && (
-                  <p className="mt-1 text-sm text-red-600 dark:text-red-400">
-                    {draft.kind === "percent" ? "Enter a percentage from 0 to 100" : "Enter an amount like 5.00"}
-                  </p>
-                )}
-              </div>
-            );
-          })}
+        <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+          <AdjustmentFields
+            idPrefix={formId}
+            drafts={adjustments}
+            parsed={parsedAdjustments}
+            onChange={(key, patch) => setAdjustments((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))}
+          />
         </div>
       </details>
 
