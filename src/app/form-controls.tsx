@@ -3,13 +3,9 @@
 import { formatBps, formatCents, parseDollarsToCents, parsePercentToBps } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import type { Adjustment } from "@/lib/split";
+import { errorTextClass, inputClass } from "./styles";
 
 /** Shared by the create-bill form and the host's edit controls. */
-
-export const inputClass =
-  "h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 placeholder:text-zinc-400 " +
-  "focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 " +
-  "aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
 
 export type AdjustmentKey = "surcharge" | "tax" | "discount";
 export type AdjustmentDraft = { kind: Adjustment["kind"]; value: string };
@@ -73,15 +69,15 @@ export function AdjustmentFields({
         const invalid = parsed[key] === "invalid";
         return (
           <div key={key}>
-            <label htmlFor={`${idPrefix}-${key}`} className="block text-sm font-medium">
+            <label htmlFor={`${idPrefix}-${key}`} className="block text-sm font-medium text-ink">
               {label}
             </label>
-            <p className="mb-1 text-xs text-zinc-500">{hint}</p>
+            <p className="mb-2 text-xs text-ink-3">{hint}</p>
             <div className="flex gap-2">
               <div
                 role="group"
                 aria-label={`${label} type`}
-                className="flex shrink-0 rounded-lg border border-zinc-300 p-0.5 dark:border-zinc-700"
+                className="flex shrink-0 gap-0.5 rounded-lg border border-line-strong bg-surface p-0.5"
               >
                 {(["percent", "fixed"] as const).map((kind) => (
                   <button
@@ -89,7 +85,7 @@ export function AdjustmentFields({
                     type="button"
                     onClick={() => onChange(key, { kind })}
                     aria-pressed={draft.kind === kind}
-                    className="h-10 w-11 rounded-md text-sm font-medium text-zinc-600 aria-pressed:bg-zinc-900 aria-pressed:text-white dark:text-zinc-400 dark:aria-pressed:bg-zinc-100 dark:aria-pressed:text-zinc-900"
+                    className="h-10 w-11 rounded-md font-mono text-sm text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
                   >
                     {kind === "percent" ? "%" : "$"}
                   </button>
@@ -97,7 +93,7 @@ export function AdjustmentFields({
               </div>
               <input
                 id={`${idPrefix}-${key}`}
-                className={`${inputClass} text-right tabular-nums`}
+                className={`${inputClass} text-right font-mono tabular-nums`}
                 value={draft.value}
                 onChange={(e) => onChange(key, { value: e.target.value })}
                 placeholder={draft.kind === "percent" ? "10" : "0.00"}
@@ -107,7 +103,7 @@ export function AdjustmentFields({
               />
             </div>
             {invalid && (
-              <p className="mt-1 text-sm text-red-600 dark:text-red-400">
+              <p className={errorTextClass}>
                 {draft.kind === "percent" ? "Enter a percentage from 0 to 100" : "Enter an amount like 5.00"}
               </p>
             )}
