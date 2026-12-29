@@ -2,6 +2,7 @@ import "server-only";
 
 import type { z } from "zod";
 import type { actorSchema } from "../schemas";
+import { ActionError } from "./action";
 import { db } from "./supabase";
 import { tokenMatchesHash } from "./tokens";
 
@@ -14,6 +15,11 @@ export async function isHost(billId: string, hostToken: string): Promise<boolean
     .maybeSingle();
   if (error) throw error;
   return data !== null && tokenMatchesHash(hostToken, data.host_token_hash);
+}
+
+/** Throws an "unauthorized" ActionError unless `hostToken` is the host token for `billId`. */
+export async function requireHost(billId: string, hostToken: string, message = "Only the host can do that."): Promise<void> {
+  if (!(await isHost(billId, hostToken))) throw new ActionError("unauthorized", message);
 }
 
 /** True if `token` belongs to `participantId` and that participant is on `billId`. */

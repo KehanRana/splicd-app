@@ -2,7 +2,7 @@
 
 import { LIMITS, joinBillSchema, participantActionSchema, setClaimSchema, setPaidSchema } from "@/lib/schemas";
 import { ActionError, type ActionResult, runAction } from "@/lib/server/action";
-import { canActFor, isHost } from "@/lib/server/auth";
+import { canActFor, requireHost } from "@/lib/server/auth";
 import { db } from "@/lib/server/supabase";
 import { generateToken, hashToken } from "@/lib/server/tokens";
 
@@ -82,7 +82,7 @@ export async function setClaim(input: unknown): Promise<ActionResult<null>> {
 /** FR-8, host only: marks a participant as paid or unpaid. The change broadcasts to everyone. */
 export async function setPaid(input: unknown): Promise<ActionResult<null>> {
   return runAction(setPaidSchema, input, async ({ billId, hostToken, participantId, isPaid }) => {
-    if (!(await isHost(billId, hostToken))) throw new ActionError("unauthorized", "Only the host can mark people as paid.");
+    await requireHost(billId, hostToken, "Only the host can mark people as paid.");
 
     const { data, error } = await db()
       .from("participants")
@@ -105,7 +105,7 @@ export async function reissueParticipantLink(
   input: unknown,
 ): Promise<ActionResult<{ participantId: string; token: string }>> {
   return runAction(participantActionSchema, input, async ({ billId, hostToken, participantId }) => {
-    if (!(await isHost(billId, hostToken))) throw new ActionError("unauthorized", "Only the host can do that.");
+    await requireHost(billId, hostToken);
 
     const { data: participant, error } = await db()
       .from("participants")
