@@ -7,6 +7,7 @@ import { type ParticipantIdentity, forgetParticipant, personalLink, saveParticip
 import { formatCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import { type ItemSplit, splitBill } from "@/lib/split";
+import { HostEditor } from "./host-editor";
 import { SettlementSection } from "./settlement-section";
 import { CopyButton, SharePanel } from "./share-panel";
 import { useHostSession } from "./use-host-session";
@@ -20,11 +21,17 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   const identity = useParticipantIdentity(bill.slug);
   const isClient = useIsClient();
   const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [claimForId, setClaimForId] = useState<string | null>(null);
 
   // A saved identity whose participant was removed by the host no longer counts.
   const me = identity ? participants.find((p) => p.id === identity.participantId) : undefined;
   const split = splitBill({ ...bill, participants, items, claims });
   const nameOf = new Map(participants.map((p) => [p.id, p.displayName]));
+  const isHost = host.status === "host";
+  // Whose claims a tap changes: yourself, or (for the host) whoever is picked in "Tap items for".
+  const activeId = (isHost && participants.some((p) => p.id === claimForId) ? claimForId : null) ?? me?.id;
+  const canClaim = !!activeId && !live.deleted && (activeId === me?.id ? !!identity : isHost);
 
   function onJoined(participant: JoinedRecord, token: string) {
     saveParticipant(bill.slug, { participantId: participant.id, token });
@@ -33,21 +40,23 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
     setNotice(null);
   }
 
-  async function toggleClaim(itemId: string, currentlyMine: boolean) {
-    if (!me || !identity) return;
-    const record = { item_id: itemId, participant_id: me.id, bill_id: bill.id };
+  async function toggleClaim(itemId: string, currentlyClaimed: boolean) {
+    if (!activeId || !canClaim) return;
+    const asSelf = activeId === me?.id && identity;
+    const actor = asSelf
+      ? { role: "participant" as const, participantToken: identity.token }
+      : host.status === "host"
+        ? { role: "host" as const, hostToken: host.hostToken }
+        : null;
+    if (!actor) return;
+
+    const record = { item_id: itemId, participant_id: activeId, bill_id: bill.id };
     // Optimistic: the server echo of the same change is a no-op.
-    live.apply({ table: "item_claims", op: currentlyMine ? "DELETE" : "INSERT", record });
-    const result = await setClaim({
-      billId: bill.id,
-      itemId,
-      participantId: me.id,
-      claimed: !currentlyMine,
-      actor: { role: "participant", participantToken: identity.token },
-    });
+    live.apply({ table: "item_claims", op: currentlyClaimed ? "DELETE" : "INSERT", record });
+    const result = await setClaim({ billId: bill.id, itemId, participantId: activeId, claimed: !currentlyClaimed, actor });
     if (result.ok) return;
     void live.refresh();
-    if (result.code === "unauthorized") {
+    if (result.code === "unauthorized" && asSelf) {
       forgetParticipant(bill.slug);
       setNotice(
         "Your personal link is no longer valid on this device. Ask the host for a new one, or join with a different name.",
@@ -84,7 +93,19 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
       <header>
         <div className="flex items-start justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight">{bill.title}</h1>
-          <ConnectionBadge connection={live.connection} />
+          <div className="flex shrink-0 items-center gap-3">
+            <ConnectionBadge connection={live.connection} />
+            {isHost && !live.deleted && (
+              <button
+                type="button"
+                aria-pressed={editing}
+                onClick={() => setEditing((e) => !e)}
+                className="h-11 rounded-lg border border-zinc-300 px-3 text-sm font-semibold aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white dark:border-zinc-700"
+              >
+                {editing ? "Done" : "Edit bill"}
+              </button>
+            )}
+          </div>
         </div>
         <p className="mt-1 text-zinc-600 dark:text-zinc-400">
           Paid by <span className="font-medium text-zinc-900 dark:text-zinc-100">{bill.payerName}</span> ·{" "}
@@ -121,33 +142,59 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
           />
         ))}
 
-      <section aria-labelledby="items-heading">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
-          <h2 id="items-heading" className="font-semibold">
-            Items
-          </h2>
-          {split.unclaimedTotalCents > 0 && (
-            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-              <span aria-hidden="true">⚠ </span>
-              {formatCents(split.unclaimedTotalCents)} unclaimed
+      {editing && host.status === "host" ? (
+        <HostEditor
+          snapshot={live.snapshot}
+          hostToken={host.hostToken}
+          meId={me?.id}
+          apply={live.apply}
+          refresh={live.refresh}
+          onError={setNotice}
+        />
+      ) : (
+        <section aria-labelledby="items-heading">
+          <div className="mb-2 flex items-baseline justify-between gap-3">
+            <h2 id="items-heading" className="font-semibold">
+              Items
+            </h2>
+            {split.unclaimedTotalCents > 0 && (
+              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+                <span aria-hidden="true">⚠ </span>
+                {formatCents(split.unclaimedTotalCents)} unclaimed
+              </p>
+            )}
+          </div>
+          {isHost && participants.length > 0 && (
+            <ClaimForPicker
+              participants={participants}
+              meId={me?.id}
+              value={activeId}
+              onChange={setClaimForId}
+            />
+          )}
+          {canClaim && (
+            <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400">
+              {activeId === me?.id
+                ? "Tap everything you had or shared."
+                : `Tap everything ${nameOf.get(activeId!)} had or shared.`}
             </p>
           )}
-        </div>
-        {me && <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400">Tap everything you had or shared.</p>}
-        <ul className="flex flex-col gap-2">
-          {split.items.map((item, i) => (
-            <li key={item.itemId}>
-              <ItemCard
-                name={items[i].name}
-                split={item}
-                meId={me?.id}
-                nameOf={nameOf}
-                onToggle={me && !live.deleted ? toggleClaim : undefined}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+          <ul className="flex flex-col gap-2">
+            {split.items.map((item, i) => (
+              <li key={item.itemId}>
+                <ItemCard
+                  name={items[i].name}
+                  split={item}
+                  meId={me?.id}
+                  activeId={activeId}
+                  nameOf={nameOf}
+                  onToggle={canClaim ? toggleClaim : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <SettlementSection
         snapshot={live.snapshot}
@@ -175,21 +222,62 @@ function ConnectionBadge({ connection }: { connection: Connection }) {
   );
 }
 
+function ClaimForPicker({
+  participants,
+  meId,
+  value,
+  onChange,
+}: {
+  participants: SnapshotParticipant[];
+  meId: string | undefined;
+  value: string | undefined;
+  onChange: (participantId: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="mb-3 flex items-center gap-2">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium">
+        Tap items for
+      </label>
+      <select
+        id={id}
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+      >
+        {!value && (
+          <option value="" disabled>
+            Choose a person
+          </option>
+        )}
+        {participants.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.id === meId ? `${p.displayName} (you)` : p.displayName}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function ItemCard({
   name,
   split,
   meId,
+  activeId,
   nameOf,
   onToggle,
 }: {
   name: string;
   split: ItemSplit;
   meId: string | undefined;
+  /** The person a tap claims for. Usually you; for the host, whoever is picked. */
+  activeId: string | undefined;
   nameOf: Map<string, string>;
-  onToggle?: (itemId: string, currentlyMine: boolean) => void;
+  onToggle?: (itemId: string, currentlyClaimed: boolean) => void;
 }) {
   const unclaimed = split.shares.length === 0;
-  const mine = split.shares.some((s) => s.participantId === meId);
+  const mine = split.shares.some((s) => s.participantId === activeId);
 
   const body = (
     <>
@@ -221,7 +309,7 @@ function ItemCard({
             <span
               key={s.participantId}
               className={`rounded-full px-2 py-0.5 tabular-nums ${
-                s.participantId === meId
+                s.participantId === activeId
                   ? "bg-emerald-100 font-medium text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
                   : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
               }`}
