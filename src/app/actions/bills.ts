@@ -6,6 +6,7 @@ import { createBillSchema, hostAuthSchema, slugSchema } from "@/lib/schemas";
 import { type ActionResult, runAction } from "@/lib/server/action";
 import { isHost } from "@/lib/server/auth";
 import { type BillSnapshot, getBillSnapshot } from "@/lib/server/bills";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { db } from "@/lib/server/supabase";
 import { generateSlug, generateToken, hashToken } from "@/lib/server/tokens";
 
@@ -14,6 +15,7 @@ const SLUG_ATTEMPTS = 3;
 /** Flow A: creates a bill and returns its slug plus the host token. Only the token's hash is stored. */
 export async function createBill(input: unknown): Promise<ActionResult<{ slug: string; hostToken: string }>> {
   return runAction(createBillSchema, input, async (data) => {
+    await enforceRateLimit("createBill");
     const hostToken = generateToken();
     const surcharge = adjustmentToColumns(data.surcharge);
     const tax = adjustmentToColumns(data.tax);

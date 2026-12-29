@@ -2,7 +2,13 @@ import "server-only";
 
 import { z } from "zod";
 
-export type ActionErrorCode = "invalid_input" | "unauthorized" | "not_found" | "conflict" | "server_error";
+export type ActionErrorCode =
+  | "invalid_input"
+  | "unauthorized"
+  | "not_found"
+  | "conflict"
+  | "rate_limited"
+  | "server_error";
 
 /** What every server action returns, so forms can show field errors without try/catch. */
 export type ActionResult<T> =

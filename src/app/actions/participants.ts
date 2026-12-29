@@ -3,6 +3,7 @@
 import { LIMITS, joinBillSchema, participantActionSchema, setClaimSchema, setPaidSchema } from "@/lib/schemas";
 import { ActionError, type ActionResult, runAction } from "@/lib/server/action";
 import { canActFor, requireHost } from "@/lib/server/auth";
+import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { db } from "@/lib/server/supabase";
 import { generateToken, hashToken } from "@/lib/server/tokens";
 
@@ -17,6 +18,7 @@ export async function joinBill(
   input: unknown,
 ): Promise<ActionResult<{ participant: JoinedParticipant; token: string }>> {
   return runAction(joinBillSchema, input, async ({ billId, displayName }) => {
+    await enforceRateLimit("joinBill");
     const { count, error: countError } = await db()
       .from("participants")
       .select("*", { count: "exact", head: true })
