@@ -1,8 +1,8 @@
 "use client";
 
 import { Check, CircleDashed } from "lucide-react";
-import { useId, useState, useTransition } from "react";
-import { joinBill, setClaim, setPaid } from "@/app/actions/participants";
+import { useId, useState } from "react";
+import { setClaim, setPaid } from "@/app/actions/participants";
 import { errorTextClass, inputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
 import type { BillSnapshot, SnapshotParticipant } from "@/lib/bill-snapshot";
 import { type ParticipantIdentity, forgetParticipant, personalLink, saveParticipant } from "@/lib/bill-session";
@@ -12,7 +12,8 @@ import { type ItemSplit, splitBill } from "@/lib/split";
 import { HostEditor } from "./host-editor";
 import { SettlementSection } from "./settlement-section";
 import { CopyButton, SharePanel } from "./share-panel";
-import { useHostSession } from "./use-host-session";
+import { InviteScreen, type JoinedRecord, useJoin } from "./invite-screen";
+import { useHasHostLink, useHostSession } from "./use-host-session";
 import { type Connection, useLiveBill } from "./use-live-bill";
 import { useIsClient, useParticipantIdentity } from "./use-participant";
 
@@ -25,6 +26,8 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [claimForId, setClaimForId] = useState<string | null>(null);
+  const hasHostLink = useHasHostLink(bill.slug);
+  const [viewing, setViewing] = useState(false);
 
   // A saved identity whose participant was removed by the host no longer counts.
   const me = identity ? participants.find((p) => p.id === identity.participantId) : undefined;
@@ -35,6 +38,10 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   const activeId = (isHost && participants.some((p) => p.id === claimForId) ? claimForId : null) ?? me?.id;
   const canClaim = !!activeId && !live.deleted && (activeId === me?.id ? !!identity : isHost);
   const showTotalBar = canClaim && !editing;
+  // First visit to a link: nothing on this device ties you to the bill yet, so show the invite.
+  // Hosts and returning friends go straight to the full bill.
+  const showInvite =
+    !hasHostLink && !identity && !viewing && !live.deleted && host.status !== "host" && host.status !== "invalid";
 
   function onJoined(participant: JoinedRecord, token: string) {
     saveParticipant(bill.slug, { participantId: participant.id, token });
@@ -89,6 +96,42 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
       void live.refresh();
       setNotice(result.message);
     }
+  }
+
+  // During server render and hydration we can't see this device's saved links yet, so show
+  // only what both views share. Avoids flashing the full bill at a first-time visitor.
+  if (!isClient) {
+    return (
+      <div className="flex flex-col gap-2" aria-busy="true">
+        <h1 className="break-words text-[28px] font-medium leading-tight text-ink text-balance">{bill.title}</h1>
+        <p className="text-ink-2">
+          Paid by <span className="text-ink">{bill.payerName}</span> ·{" "}
+          <span className="font-mono tabular-nums">{formatCents(split.billTotalCents)}</span>
+        </p>
+      </div>
+    );
+  }
+
+  if (showInvite) {
+    return (
+      <InviteScreen
+        billId={bill.id}
+        title={bill.title}
+        payerName={bill.payerName}
+        totalCents={split.billTotalCents}
+        itemCount={items.length}
+        peopleCount={participants.length}
+        onJoined={(participant, token) => {
+          onJoined(participant, token);
+          // The full bill replaces the invite; start at the top with the items in focus.
+          setTimeout(() => {
+            window.scrollTo(0, 0);
+            document.getElementById("items-heading")?.focus({ preventScroll: true });
+          }, 50);
+        }}
+        onViewBill={() => setViewing(true)}
+      />
+    );
   }
 
   return (
@@ -161,7 +204,7 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
       ) : (
         <section aria-labelledby="items-heading" className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="items-heading" className="text-base font-medium text-ink">
+            <h2 id="items-heading" tabIndex={-1} className="text-base font-medium text-ink focus:outline-none">
               Items
             </h2>
             {split.unclaimedTotalCents > 0 && (
@@ -442,8 +485,6 @@ function IdentityBar({
   );
 }
 
-type JoinedRecord = { id: string; bill_id: string; display_name: string; is_paid: boolean; created_at: string };
-
 function JoinCard({
   billId,
   suggestedName,
@@ -458,23 +499,7 @@ function JoinCard({
   onJoined: (participant: JoinedRecord, token: string) => void;
 }) {
   const inputId = useId();
-  const [name, setName] = useState(suggestedName);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-
-  function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (name.trim() === "") {
-      setError("Enter your name");
-      return;
-    }
-    setError(null);
-    startTransition(async () => {
-      const result = await joinBill({ billId, displayName: name });
-      if (result.ok) onJoined(result.data.participant, result.data.token);
-      else setError(result.fieldErrors?.displayName?.[0] ?? result.message);
-    });
-  }
+  const { name, setName, error, pending, submit } = useJoin(billId, suggestedName, onJoined);
 
   if (full) {
     return (
