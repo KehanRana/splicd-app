@@ -1,15 +1,33 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { billPreview } from "@/lib/preview";
 import { slugSchema } from "@/lib/schemas";
 import { getBillSnapshot } from "@/lib/server/bills";
 import { BillView } from "./bill-view";
 
-export const metadata: Metadata = {
-  title: "Bill",
-  // Bill links are private capability links, so keep them out of search engines.
-  robots: { index: false, follow: false },
-};
+// Bill links are private capability links, so keep them out of search engines.
+const robots: Metadata["robots"] = { index: false, follow: false };
+
+/**
+ * Title and description for link previews in chats. The preview image comes from
+ * opengraph-image.tsx. Chat apps' preview fetchers get these tags in the initial <head>
+ * (Next's htmlLimitedBots), even though the page itself streams.
+ */
+export async function generateMetadata({ params }: PageProps<"/b/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const snapshot = slugSchema.safeParse(slug).success ? await getBillSnapshot(slug) : null;
+  if (!snapshot) return { title: "Bill not found", robots };
+
+  const { title, description } = billPreview(snapshot);
+  return {
+    title,
+    description,
+    robots,
+    openGraph: { title, description, type: "website", siteName: "splicd" },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
 
 export default function BillPage({ params }: PageProps<"/b/[slug]">) {
   return (

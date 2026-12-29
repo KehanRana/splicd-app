@@ -13,8 +13,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+/** The site's own address, so preview image URLs are absolute (chat apps require that). */
+function siteUrl(): URL {
+  const env = process.env;
+  if (env.NEXT_PUBLIC_SITE_URL) return new URL(env.NEXT_PUBLIC_SITE_URL);
+  if (env.VERCEL_ENV === "production" && env.VERCEL_PROJECT_PRODUCTION_URL) {
+    return new URL(`https://${env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+  if (env.VERCEL_URL) return new URL(`https://${env.VERCEL_URL}`);
+  return new URL(`http://localhost:${env.PORT ?? 3000}`);
+}
+
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: { default: "splicd", template: "%s · splicd" },
+  openGraph: { siteName: "splicd", type: "website" },
+  twitter: { card: "summary_large_image" },
   description: "Split a bill with friends in seconds. Share a link, tap what you had, see what you owe.",
 };
 

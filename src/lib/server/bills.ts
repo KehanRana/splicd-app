@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import {
   BILL_COLUMNS,
   type BillSnapshot,
@@ -15,8 +16,11 @@ import { db } from "./supabase";
 
 export type { BillSnapshot };
 
-/** Loads a bill by its public slug, or returns null if there is no such bill. Never returns secrets. */
-export async function getBillSnapshot(slug: string): Promise<BillSnapshot | null> {
+/**
+ * Loads a bill by its public slug, or returns null if there is no such bill. Never returns secrets.
+ * Wrapped in React's cache() so the page and its metadata share one load per request.
+ */
+export const getBillSnapshot = cache(async function getBillSnapshot(slug: string): Promise<BillSnapshot | null> {
   const { data: bill, error } = await db().from("bills").select(BILL_COLUMNS).eq("slug", slug).maybeSingle();
   if (error) throw error;
   if (!bill) return null;
@@ -44,4 +48,4 @@ export async function getBillSnapshot(slug: string): Promise<BillSnapshot | null
     items: items.data.map(itemFromRow),
     claims: claims.data.map(claimFromRow),
   };
-}
+});

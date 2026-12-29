@@ -106,6 +106,20 @@ describe.skipIf(!BASE_URL)("rendered pages", () => {
     }
   });
 
+  it("gives chat apps a link preview in the initial <head>", async () => {
+    const { slug } = await bills.create("Preview", FIVE_ITEMS);
+    // WhatsApp's fetcher reads only the first HTML it gets, before anything streams in.
+    const response = await fetch(`${BASE_URL}/b/${slug}`, { headers: { "User-Agent": "WhatsApp/2.24.1 A" } });
+    const head = (await response.text()).split("</head>")[0];
+    expect(head).toContain('<meta property="og:title" content="[e2e] Preview"/>');
+    expect(head).toContain("Paid by Kehan · $66.00");
+    expect(head).toMatch(/<meta property="og:image" content="https?:\/\/[^"]+\/b\/[^"]+\/opengraph-image/);
+
+    const image = await fetch(`${BASE_URL}/b/${slug}/opengraph-image`);
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/png");
+  });
+
   it("sends Referrer-Policy: no-referrer", async () => {
     const page = await fetchPage("/");
     expect(page.headers.get("referrer-policy")).toBe("no-referrer");
