@@ -1,7 +1,9 @@
 "use client";
 
+import { Check, CircleDashed } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { joinBill, setClaim, setPaid } from "@/app/actions/participants";
+import { errorTextClass, inputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
 import type { BillSnapshot, SnapshotParticipant } from "@/lib/bill-snapshot";
 import { type ParticipantIdentity, forgetParticipant, personalLink, saveParticipant } from "@/lib/bill-session";
 import { formatCents } from "@/lib/money";
@@ -89,40 +91,44 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <header>
-        <div className="flex items-start justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">{bill.title}</h1>
-          <div className="flex shrink-0 items-center gap-3">
-            <ConnectionBadge connection={live.connection} />
-            {isHost && !live.deleted && (
-              <button
-                type="button"
-                aria-pressed={editing}
-                onClick={() => setEditing((e) => !e)}
-                className="h-11 rounded-lg border border-zinc-300 px-3 text-sm font-semibold aria-pressed:border-emerald-700 aria-pressed:bg-emerald-700 aria-pressed:text-white dark:border-zinc-700"
-              >
-                {editing ? "Done" : "Edit bill"}
-              </button>
-            )}
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <header className="flex flex-col gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="min-w-0 break-words text-[28px] font-medium leading-tight text-ink text-balance">
+              {bill.title}
+            </h1>
+            <div className="flex shrink-0 items-center gap-3">
+              <ConnectionBadge connection={live.connection} />
+              {isHost && !live.deleted && (
+                <button
+                  type="button"
+                  aria-pressed={editing}
+                  onClick={() => setEditing((e) => !e)}
+                  className={`${secondaryButtonClass} aria-pressed:bg-raised`}
+                >
+                  {editing ? "Done" : "Edit bill"}
+                </button>
+              )}
+            </div>
           </div>
-        </div>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-          Paid by <span className="font-medium text-zinc-900 dark:text-zinc-100">{bill.payerName}</span> ·{" "}
-          <span className="tabular-nums">{formatCents(split.billTotalCents)}</span>
-        </p>
-      </header>
+          <p className="text-ink-2">
+            Paid by <span className="text-ink">{bill.payerName}</span> ·{" "}
+            <span className="font-mono tabular-nums">{formatCents(split.billTotalCents)}</span>
+          </p>
+        </header>
 
-      {live.deleted && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
-          This bill has been deleted by the host.
-        </p>
-      )}
+        {live.deleted && (
+          <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
+            The host deleted this bill
+          </p>
+        )}
 
-      <SharePanel slug={bill.slug} host={host} />
+        <SharePanel slug={bill.slug} host={host} />
+      </div>
 
       {notice && (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p role="alert" className="rounded-lg border border-warn-line bg-surface p-3 text-sm text-ink">
           {notice}
         </p>
       )}
@@ -152,15 +158,15 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
           onError={setNotice}
         />
       ) : (
-        <section aria-labelledby="items-heading">
-          <div className="mb-2 flex items-baseline justify-between gap-3">
-            <h2 id="items-heading" className="font-semibold">
+        <section aria-labelledby="items-heading" className="flex flex-col gap-3">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="items-heading" className="text-base font-medium text-ink">
               Items
             </h2>
             {split.unclaimedTotalCents > 0 && (
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-                <span aria-hidden="true">⚠ </span>
-                {formatCents(split.unclaimedTotalCents)} unclaimed
+              <p className="flex items-center gap-1.5 text-sm text-warn">
+                <CircleDashed size={16} strokeWidth={1.5} aria-hidden="true" className="self-center" />
+                <span className="font-mono tabular-nums">{formatCents(split.unclaimedTotalCents)}</span> unclaimed
               </p>
             )}
           </div>
@@ -173,10 +179,10 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
             />
           )}
           {canClaim && (
-            <p className="mb-2 text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-ink-2">
               {activeId === me?.id
-                ? "Tap everything you had or shared."
-                : `Tap everything ${nameOf.get(activeId!)} had or shared.`}
+                ? "Tap everything you had or shared"
+                : `Tap everything ${nameOf.get(activeId!)} had or shared`}
             </p>
           )}
           <ul className="flex flex-col gap-2">
@@ -210,11 +216,11 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
 function ConnectionBadge({ connection }: { connection: Connection }) {
   const label = { connecting: "Connecting…", live: "Live", offline: "Reconnecting…" }[connection];
   return (
-    <span role="status" className="mt-1.5 flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-500">
+    <span role="status" className="flex items-center gap-1.5 text-xs text-ink-3">
       <span
         aria-hidden="true"
-        className={`h-2 w-2 rounded-full ${
-          connection === "live" ? "bg-emerald-500" : connection === "offline" ? "bg-amber-500" : "bg-zinc-400"
+        className={`h-1.5 w-1.5 rounded-full ${
+          connection === "live" ? "bg-ok" : connection === "offline" ? "bg-warn" : "bg-ink-3"
         }`}
       />
       {label}
@@ -235,16 +241,11 @@ function ClaimForPicker({
 }) {
   const id = useId();
   return (
-    <div className="mb-3 flex items-center gap-2">
-      <label htmlFor={id} className="shrink-0 text-sm font-medium">
+    <div className="flex items-center gap-3">
+      <label htmlFor={id} className="shrink-0 text-sm font-medium text-ink">
         Tap items for
       </label>
-      <select
-        id={id}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
-        className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
-      >
+      <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={`${inputClass} min-w-0 flex-1`}>
         {!value && (
           <option value="" disabled>
             Choose a person
@@ -281,40 +282,37 @@ function ItemCard({
 
   const body = (
     <>
-      <span className="flex justify-between gap-3">
-        <span className="flex items-center gap-2 font-medium">
+      <span className="flex items-start justify-between gap-3">
+        <span className="flex min-w-0 items-start gap-3 text-ink">
           {onToggle && (
             <span
               aria-hidden="true"
-              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs ${
-                mine
-                  ? "border-emerald-700 bg-emerald-700 text-white"
-                  : "border-zinc-400 text-transparent dark:border-zinc-600"
+              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors duration-150 ${
+                mine ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface text-transparent"
               }`}
             >
-              ✓
+              <Check size={14} strokeWidth={2} />
             </span>
           )}
-          {name}
+          <span className="min-w-0 break-words">{name}</span>
         </span>
-        <span className="tabular-nums">{formatCents(split.priceCents)}</span>
+        <span className="shrink-0 font-mono tabular-nums text-ink">{formatCents(split.priceCents)}</span>
       </span>
-      <span className="mt-1.5 flex flex-wrap gap-1.5 text-sm">
+      <span className={`mt-2 flex flex-wrap gap-1.5 text-[13px] ${onToggle ? "pl-8" : ""}`}>
         {unclaimed ? (
-          <span className="font-medium text-amber-800 dark:text-amber-300">
-            Unclaimed{onToggle ? " · tap if you had this" : ""}
+          <span className="text-warn">
+            Unclaimed{onToggle && <span className="text-ink-3"> · tap if you had this</span>}
           </span>
         ) : (
           split.shares.map((s) => (
             <span
               key={s.participantId}
-              className={`rounded-full px-2 py-0.5 tabular-nums ${
-                s.participantId === activeId
-                  ? "bg-emerald-100 font-medium text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100"
-                  : "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+              className={`rounded-full px-2 py-0.5 ${
+                s.participantId === activeId ? "bg-surface font-medium text-accent-ink" : "bg-raised text-ink-2"
               }`}
             >
-              {s.participantId === meId ? "You" : nameOf.get(s.participantId)} {formatCents(s.cents)}
+              {s.participantId === meId ? "You" : nameOf.get(s.participantId)}{" "}
+              <span className="font-mono tabular-nums">{formatCents(s.cents)}</span>
             </span>
           ))
         )}
@@ -322,12 +320,12 @@ function ItemCard({
     </>
   );
 
-  const frame = `block min-h-14 w-full rounded-lg border p-3 text-left ${
+  const frame = `block min-h-14 w-full rounded-xl border p-4 text-left ${
     mine
-      ? "border-emerald-600 bg-emerald-50/60 dark:border-emerald-700 dark:bg-emerald-950/40"
+      ? "border-accent/60 bg-accent-soft"
       : unclaimed
-        ? "border-dashed border-amber-400 bg-amber-50/60 dark:border-amber-700 dark:bg-amber-950/40"
-        : "border-zinc-200 dark:border-zinc-800"
+        ? "border-dashed border-warn-line bg-surface"
+        : "border-line bg-surface"
   }`;
 
   if (!onToggle) return <div className={frame}>{body}</div>;
@@ -336,7 +334,7 @@ function ItemCard({
       type="button"
       aria-pressed={mine}
       onClick={() => onToggle(split.itemId, mine)}
-      className={`${frame} transition-colors active:scale-[0.99] hover:border-emerald-500`}
+      className={`${frame} transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong active:scale-[0.99]`}
     >
       {body}
     </button>
@@ -355,23 +353,21 @@ function IdentityBar({
   onSignOut: () => void;
 }) {
   return (
-    <section aria-label="You" className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+    <section aria-label="You" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-3">
-        <p>
-          You&apos;re <span className="font-semibold">{me.displayName}</span>
+        <p className="text-ink">
+          You&apos;re <span className="font-medium">{me.displayName}</span>
         </p>
         <button
           type="button"
           onClick={onSignOut}
-          className="h-11 px-2 text-sm font-medium text-zinc-600 underline-offset-2 hover:underline dark:text-zinc-400"
+          className="h-11 px-2 text-sm text-ink-2 underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline"
         >
           Not you?
         </button>
       </div>
-      <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
-        To use another phone, open your personal link there. Keep it to yourself.
-      </p>
-      <CopyButton text={() => personalLink(slug, identity)} label="Copy my personal link" className="mt-2 w-full" />
+      <p className="text-sm text-ink-2">To use another phone, open your personal link there. Keep it to yourself.</p>
+      <CopyButton text={() => personalLink(slug, identity)} label="Copy my personal link" className="w-full" />
     </section>
   );
 }
@@ -412,27 +408,25 @@ function JoinCard({
 
   if (full) {
     return (
-      <p className="rounded-lg bg-zinc-100 p-4 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+      <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
         This bill already has {LIMITS.maxParticipants} people on it, so no one else can join.
       </p>
     );
   }
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950"
-    >
-      <label htmlFor={inputId} className="block font-semibold text-emerald-950 dark:text-emerald-50">
-        {isHost ? "Did you eat too? Add yourself" : "Join to claim what you had"}
-      </label>
-      <p className="mt-1 text-sm text-emerald-900/80 dark:text-emerald-100/80">
-        {isHost
-          ? "Add your name so your own items count towards the split."
-          : "Enter your name, then tap the items you had or shared."}
-      </p>
-      <div className="mt-3 flex gap-2">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+      <div className="flex flex-col gap-1">
+        <label htmlFor={inputId} className="font-medium text-ink">
+          {isHost ? "Did you eat too? Add yourself" : "Join to claim what you had"}
+        </label>
+        <p className="text-sm text-ink-2">
+          {isHost
+            ? "Add your name so your own items count towards the split"
+            : "Enter your name, then tap the items you had or shared"}
+        </p>
+      </div>
+      <div className="flex gap-2">
         <input
           id={inputId}
           value={name}
@@ -442,18 +436,14 @@ function JoinCard({
           autoComplete="given-name"
           aria-invalid={!!error}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className="h-11 min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 aria-[invalid=true]:border-red-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+          className={`${inputClass} min-w-0 flex-1`}
         />
-        <button
-          type="submit"
-          disabled={pending}
-          className="h-11 shrink-0 rounded-lg bg-emerald-700 px-5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-        >
+        <button type="submit" disabled={pending} className={`${primaryButtonClass} shrink-0 px-5`}>
           {pending ? "Joining…" : "Join"}
         </button>
       </div>
       {error && (
-        <p id={`${inputId}-error`} role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">
+        <p id={`${inputId}-error`} role="alert" className={errorTextClass}>
           {error}
         </p>
       )}

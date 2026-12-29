@@ -4,7 +4,16 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { createBill } from "@/app/actions/bills";
 import { saveHostToken } from "@/lib/bill-session";
-import { AdjustmentFields, type AdjustmentDrafts, EMPTY_ADJUSTMENTS, type ParsedAdjustment, inputClass, parseAdjustments } from "@/app/form-controls";
+import { ChevronDown, Plus, X } from "lucide-react";
+import { Docket, DocketLine } from "@/app/docket";
+import {
+  AdjustmentFields,
+  type AdjustmentDrafts,
+  EMPTY_ADJUSTMENTS,
+  type ParsedAdjustment,
+  parseAdjustments,
+} from "@/app/form-controls";
+import { errorTextClass, inputClass, moneyInputClass, primaryButtonClass } from "@/app/styles";
 import { formatCents, parseDollarsToCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import { splitBill } from "@/lib/split";
@@ -104,16 +113,18 @@ export function CreateBillForm() {
 
   const fieldError = (message: string | null, id: string) =>
     showErrors && message ? (
-      <p id={id} className="mt-1 text-sm text-red-600 dark:text-red-400">
+      <p id={id} className={errorTextClass}>
         {message}
       </p>
     ) : null;
 
+  const pricedCount = parsedItems.filter((item) => item.priceCents !== null).length;
+
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-6">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
       <section className="flex flex-col gap-4">
         <div>
-          <label htmlFor={`${formId}-title`} className="mb-1 block text-sm font-medium">
+          <label htmlFor={`${formId}-title`} className="mb-2 block text-sm font-medium text-ink">
             Bill name
           </label>
           <input
@@ -130,7 +141,7 @@ export function CreateBillForm() {
           {fieldError(errors.title, `${formId}-title-error`)}
         </div>
         <div>
-          <label htmlFor={`${formId}-payer`} className="mb-1 block text-sm font-medium">
+          <label htmlFor={`${formId}-payer`} className="mb-2 block text-sm font-medium text-ink">
             Paid by
           </label>
           <input
@@ -149,10 +160,10 @@ export function CreateBillForm() {
       </section>
 
       <section aria-labelledby={`${formId}-items`} className="flex flex-col gap-3">
-        <h2 id={`${formId}-items`} className="text-sm font-medium">
+        <h2 id={`${formId}-items`} className="text-sm font-medium text-ink">
           Items
         </h2>
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-2">
           {items.map((item, index) => {
             const error = showErrors ? itemErrors.get(item.key) : undefined;
             return (
@@ -163,7 +174,7 @@ export function CreateBillForm() {
                       if (el) itemNameRefs.current.set(item.key, el);
                       else itemNameRefs.current.delete(item.key);
                     }}
-                    className={`${inputClass} flex-1`}
+                    className={`${inputClass} min-w-0 flex-1`}
                     value={item.name}
                     onChange={(e) => updateItem(item.key, { name: e.target.value })}
                     placeholder={index === 0 ? "Dumplings" : "Item"}
@@ -173,9 +184,11 @@ export function CreateBillForm() {
                     aria-invalid={!!error}
                   />
                   <div className="relative w-28 shrink-0">
-                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500">$</span>
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-ink-3">
+                      $
+                    </span>
                     <input
-                      className={`${inputClass} pl-7 text-right tabular-nums`}
+                      className={moneyInputClass}
                       value={item.price}
                       onChange={(e) => updateItem(item.key, { price: e.target.value })}
                       placeholder="0.00"
@@ -188,15 +201,13 @@ export function CreateBillForm() {
                   <button
                     type="button"
                     onClick={() => removeItem(item.key)}
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink"
                     aria-label={`Remove item ${index + 1}`}
                   >
-                    <svg viewBox="0 0 20 20" fill="currentColor" className="h-5 w-5" aria-hidden="true">
-                      <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
-                    </svg>
+                    <X size={18} strokeWidth={1.5} aria-hidden="true" />
                   </button>
                 </div>
-                {error && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
+                {error && <p className={errorTextClass}>{error}</p>}
               </li>
             );
           })}
@@ -205,22 +216,26 @@ export function CreateBillForm() {
           <button
             type="button"
             onClick={addItem}
-            className="h-11 rounded-lg border border-dashed border-zinc-300 text-sm font-medium text-zinc-700 hover:border-emerald-600 hover:text-emerald-700 dark:border-zinc-700 dark:text-zinc-300 dark:hover:text-emerald-400"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong text-sm font-medium text-ink-2 transition-colors duration-150 hover:border-accent hover:text-accent-ink"
           >
-            + Add item
+            <Plus size={16} strokeWidth={1.5} aria-hidden="true" />
+            Add item
           </button>
         )}
         {fieldError(errors.items, `${formId}-items-error`)}
       </section>
 
-      <details className="group rounded-lg border border-zinc-200 dark:border-zinc-800">
-        <summary className="flex h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-medium">
+      <details className="group rounded-xl border border-line bg-surface">
+        <summary className="flex h-12 cursor-pointer list-none items-center justify-between rounded-xl px-4 text-sm font-medium text-ink [&::-webkit-details-marker]:hidden">
           Surcharge, tax &amp; discount
-          <span className="text-zinc-500 group-open:rotate-180" aria-hidden="true">
-            ▾
-          </span>
+          <ChevronDown
+            size={16}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className="text-ink-3 transition-transform duration-200 ease-out group-open:rotate-180"
+          />
         </summary>
-        <div className="border-t border-zinc-200 p-3 dark:border-zinc-800">
+        <div className="border-t border-line p-4">
           <AdjustmentFields
             idPrefix={formId}
             drafts={adjustments}
@@ -230,49 +245,30 @@ export function CreateBillForm() {
         </div>
       </details>
 
-      <section aria-label="Bill total" className="rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-900">
-        <dl className="flex flex-col gap-1 tabular-nums">
-          <div className="flex justify-between">
-            <dt>Items</dt>
-            <dd>{formatCents(preview.itemsSubtotalCents)}</dd>
-          </div>
-          {preview.surchargeCents > 0 && (
-            <div className="flex justify-between">
-              <dt>Surcharge</dt>
-              <dd>{formatCents(preview.surchargeCents)}</dd>
-            </div>
-          )}
-          {preview.taxCents > 0 && (
-            <div className="flex justify-between">
-              <dt>Tax</dt>
-              <dd>{formatCents(preview.taxCents)}</dd>
-            </div>
-          )}
+      <Docket label="Bill total">
+        <dl className="flex flex-col gap-2">
+          <DocketLine
+            label={`${pricedCount} ${pricedCount === 1 ? "item" : "items"}`}
+            amount={formatCents(preview.itemsSubtotalCents)}
+          />
+          {preview.surchargeCents > 0 && <DocketLine label="Surcharge" amount={formatCents(preview.surchargeCents)} />}
+          {preview.taxCents > 0 && <DocketLine label="Tax" amount={formatCents(preview.taxCents)} />}
           {preview.discountCents > 0 && (
-            <div className="flex justify-between">
-              <dt>Discount</dt>
-              <dd>−{formatCents(preview.discountCents)}</dd>
-            </div>
+            <DocketLine label="Discount" amount={`−${formatCents(preview.discountCents)}`} />
           )}
-          <div className="mt-1 flex justify-between border-t border-zinc-300 pt-2 text-base font-semibold dark:border-zinc-700">
-            <dt>Total</dt>
-            <dd>{formatCents(preview.billTotalCents)}</dd>
-          </div>
+          <hr className="docket-rule my-1" />
+          <DocketLine label="Total" amount={formatCents(preview.billTotalCents)} total />
         </dl>
-      </section>
+      </Docket>
 
       {serverError && (
-        <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
           {serverError}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={pending}
-        className="h-12 rounded-lg bg-emerald-700 text-base font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
-      >
-        {pending ? "Creating…" : "Create bill & get link"}
+      <button type="submit" disabled={pending} className={`${primaryButtonClass} w-full`}>
+        {pending ? "Creating…" : "Create bill and get link"}
       </button>
     </form>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { addItem, deleteItem, duplicateItem, removeParticipant, updateAdjustments, updateItem } from "@/app/actions/host";
 import { joinBill, reissueParticipantLink } from "@/app/actions/participants";
@@ -8,9 +9,9 @@ import {
   type AdjustmentDrafts,
   EMPTY_ADJUSTMENTS,
   draftFromAdjustment,
-  inputClass,
   parseAdjustments,
 } from "@/app/form-controls";
+import { errorTextClass, inputClass, moneyInputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
 import type { BillChange } from "@/lib/bill-changes";
 import type { BillSnapshot, SnapshotItem, SnapshotParticipant } from "@/lib/bill-snapshot";
 import { personalLink } from "@/lib/bill-session";
@@ -28,12 +29,14 @@ type Props = {
   onError: (message: string) => void;
 };
 
-const secondaryButton =
-  "h-11 shrink-0 rounded-lg border border-zinc-300 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
+const secondaryButton = `${secondaryButtonClass} shrink-0 px-3`;
 const dangerButton =
-  "h-11 shrink-0 rounded-lg border border-red-300 px-3 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950";
-const primaryButton =
-  "h-11 shrink-0 rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
+  "inline-flex h-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-danger " +
+  "transition-[background-color,transform] duration-150 ease-out hover:bg-danger-soft active:scale-[0.98] disabled:opacity-50";
+const primaryButton = `${primaryButtonClass} shrink-0`;
+const cardClass = "rounded-xl border border-line bg-surface p-4";
+const addCardClass = "rounded-xl border border-dashed border-line-strong p-4";
+const headingClass = "mb-3 text-base font-medium text-ink";
 
 function itemRecord(billId: string, item: SnapshotItem) {
   return {
@@ -85,7 +88,7 @@ function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) 
 
   return (
     <section aria-labelledby="edit-items-heading">
-      <h2 id="edit-items-heading" className="mb-2 font-semibold">
+      <h2 id="edit-items-heading" className={headingClass}>
         Items
       </h2>
       <ul className="flex flex-col gap-3">
@@ -117,7 +120,7 @@ function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) 
         ))}
       </ul>
       {full ? (
-        <p className="mt-3 text-sm text-zinc-500">This bill has the maximum of {LIMITS.maxItems} items.</p>
+        <p className="mt-3 text-sm text-ink-3">This bill has the maximum of {LIMITS.maxItems} items</p>
       ) : (
         <AddItemForm
           onAdd={(name, priceCents) =>
@@ -177,7 +180,7 @@ function EditableItem({
   }
 
   return (
-    <form onSubmit={save} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+    <form onSubmit={save} className={cardClass}>
       <div className="flex gap-2">
         <input
           className={`${inputClass} flex-1`}
@@ -189,9 +192,9 @@ function EditableItem({
           aria-invalid={!!nameError}
         />
         <div className="relative w-28 shrink-0">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500">$</span>
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-ink-3">$</span>
           <input
-            className={`${inputClass} pl-7 text-right tabular-nums`}
+            className={moneyInputClass}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             inputMode="decimal"
@@ -202,9 +205,9 @@ function EditableItem({
         </div>
       </div>
       {(nameError || priceError) && (
-        <p className="mt-1 text-sm text-red-600 dark:text-red-400">{nameError ?? priceError}</p>
+        <p className={errorTextClass}>{nameError ?? priceError}</p>
       )}
-      <div className="mt-2 flex flex-wrap gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         <button type="submit" disabled={!changed || pending || !!nameError || !!priceError} className={primaryButton}>
           Save
         </button>
@@ -259,8 +262,8 @@ function AddItemForm({ onAdd }: { onAdd: (name: string, priceCents: number) => P
   }
 
   return (
-    <form onSubmit={submit} noValidate className="mt-3 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
-      <p id={id} className="mb-2 text-sm font-medium">
+    <form onSubmit={submit} noValidate className={`${addCardClass} mt-3`}>
+      <p id={id} className="mb-3 text-sm font-medium text-ink">
         Add an item
       </p>
       <div className="flex gap-2">
@@ -276,9 +279,9 @@ function AddItemForm({ onAdd }: { onAdd: (name: string, priceCents: number) => P
           aria-invalid={showErrors && name.trim() === ""}
         />
         <div className="relative w-28 shrink-0">
-          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500">$</span>
+          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center font-mono text-ink-3">$</span>
           <input
-            className={`${inputClass} pl-7 text-right tabular-nums`}
+            className={moneyInputClass}
             value={price}
             onChange={(e) => setPrice(e.target.value)}
             placeholder="0.00"
@@ -289,8 +292,8 @@ function AddItemForm({ onAdd }: { onAdd: (name: string, priceCents: number) => P
           />
         </div>
       </div>
-      {showErrors && error && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <button type="submit" disabled={pending} className={`${primaryButton} mt-2`}>
+      {showErrors && error && <p className={errorTextClass}>{error}</p>}
+      <button type="submit" disabled={pending} className={`${primaryButton} mt-3`}>
         {pending ? "Adding…" : "Add item"}
       </button>
     </form>
@@ -338,10 +341,10 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
 
   return (
     <section aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className="mb-2 font-semibold">
+      <h2 id={`${id}-heading`} className={headingClass}>
         Surcharge, tax &amp; discount
       </h2>
-      <form onSubmit={save} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+      <form onSubmit={save} className={cardClass}>
         <AdjustmentFields
           idPrefix={id}
           drafts={drafts}
@@ -356,8 +359,9 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
             {pending ? "Saving…" : "Save changes"}
           </button>
           {saved && !changed && (
-            <span role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-              Saved ✓
+            <span role="status" className="inline-flex items-center gap-1.5 text-sm text-ok">
+              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+              Saved
             </span>
           )}
         </div>
@@ -397,17 +401,17 @@ function PeopleEditor({ snapshot, hostToken, meId, apply, run }: Props & { run: 
 
   return (
     <section aria-labelledby="edit-people-heading">
-      <h2 id="edit-people-heading" className="mb-2 font-semibold">
+      <h2 id="edit-people-heading" className={headingClass}>
         People
       </h2>
       {participants.length > 0 && (
         <ul className="flex flex-col gap-2">
           {participants.map((p) => (
-            <li key={p.id} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+            <li key={p.id} className={cardClass}>
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate font-medium">
+                <span className="min-w-0 truncate text-ink">
                   {p.displayName}
-                  {p.id === meId && <span className="font-normal text-zinc-500"> (you)</span>}
+                  {p.id === meId && <span className="text-ink-3"> (you)</span>}
                 </span>
                 <span className="flex gap-2">
                   <button type="button" disabled={pending} onClick={() => newLink(p)} className={secondaryButton}>
@@ -419,8 +423,8 @@ function PeopleEditor({ snapshot, hostToken, meId, apply, run }: Props & { run: 
                 </span>
               </div>
               {links[p.id] && (
-                <div className="mt-2">
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                <div className="mt-3">
+                  <p className="text-sm text-ink-2">
                     Send this to {p.displayName} privately. It only works for them.
                   </p>
                   <CopyButton text={() => links[p.id]} label={`Copy ${p.displayName}'s link`} className="mt-2 w-full" />
@@ -458,8 +462,8 @@ function AddPersonForm({ onAdd }: { onAdd: (displayName: string) => Promise<bool
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 rounded-lg border border-dashed border-zinc-300 p-3 dark:border-zinc-700">
-      <p className="mb-2 text-sm font-medium">Add someone who isn&apos;t on their phone</p>
+    <form onSubmit={submit} className={`${addCardClass} mt-3`}>
+      <p className="mb-3 text-sm font-medium text-ink">Add someone who isn&apos;t on their phone</p>
       <div className="flex gap-2">
         <input
           className={`${inputClass} min-w-0 flex-1`}
@@ -474,7 +478,7 @@ function AddPersonForm({ onAdd }: { onAdd: (displayName: string) => Promise<bool
           {pending ? "Adding…" : "Add"}
         </button>
       </div>
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-3 text-xs text-ink-3">
         You can then tap items for them, or send them their personal link to do it themselves.
       </p>
     </form>

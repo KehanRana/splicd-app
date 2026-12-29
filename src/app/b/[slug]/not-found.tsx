@@ -1,16 +1,14 @@
 import Link from "next/link";
+import { primaryButtonClass } from "@/app/styles";
 
 export default function BillNotFound() {
   return (
-    <div className="flex flex-col items-center py-16 text-center">
-      <h1 className="text-xl font-semibold">We couldn&apos;t find that bill</h1>
-      <p className="mt-2 max-w-xs text-zinc-600 dark:text-zinc-400">
+    <div className="flex flex-col items-center gap-3 py-16 text-center">
+      <h1 className="text-xl font-medium text-ink">We couldn&apos;t find that bill</h1>
+      <p className="max-w-xs text-ink-2">
         The link might be mistyped, or the bill was deleted. Check the link with whoever sent it.
       </p>
-      <Link
-        href="/"
-        className="mt-6 flex h-11 items-center rounded-lg bg-emerald-700 px-5 font-semibold text-white hover:bg-emerald-800"
-      >
+      <Link href="/" className={`${primaryButtonClass} mt-3 px-5`}>
         Start a new bill
       </Link>
     </div>

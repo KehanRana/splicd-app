@@ -1,6 +1,8 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { primaryButtonClass, secondaryButtonClass } from "@/app/styles";
 import { hostLink, shareLink } from "@/lib/bill-session";
 import type { HostSession } from "./use-host-session";
 
@@ -9,20 +11,24 @@ export function SharePanel({ slug, host }: { slug: string; host: HostSession }) 
   return (
     <section aria-label="Share" className="flex flex-col gap-3">
       {host.status === "invalid" && (
-        <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">
-          <strong className="font-semibold">That host link isn&apos;t valid for this bill.</strong> You can still
-          view it and join as a guest. Ask the host to resend their host link if this is your bill.
+        <p role="alert" className="rounded-lg border border-warn-line bg-surface p-3 text-sm text-ink">
+          <span className="font-medium">That host link isn&apos;t valid for this bill.</span>{" "}
+          <span className="text-ink-2">
+            You can still view it and join as a guest. Ask the host to resend their host link if this is your bill.
+          </span>
         </p>
       )}
 
       {host.status === "host" ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950">
-          <p className="font-semibold text-emerald-900 dark:text-emerald-100">You&apos;re the host</p>
-          <p className="mt-1 text-sm text-emerald-900/80 dark:text-emerald-100/80">
-            Send the share link to the group chat. Save your host link somewhere private. Anyone with it can
-            edit the bill, and you&apos;ll need it to manage the bill from another device.
-          </p>
-          <div className="mt-3 flex flex-col gap-2">
+        <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+          <div className="flex flex-col gap-1">
+            <p className="font-medium text-ink">You&apos;re the host</p>
+            <p className="text-sm text-ink-2">
+              Send the share link to the group chat. Save your host link somewhere private. Anyone with it can edit
+              the bill, and you&apos;ll need it to manage the bill from another device.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
             <CopyButton text={() => shareLink(slug)} label="Copy share link" primary />
             <CopyButton text={() => hostLink(slug, host.hostToken)} label="Save host link" />
           </div>
@@ -64,16 +70,11 @@ export function CopyButton({
   }
 
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className={`${
-        primary
-          ? "h-11 rounded-lg bg-emerald-700 font-semibold text-white hover:bg-emerald-800"
-          : "h-11 rounded-lg border border-zinc-300 bg-white font-medium text-zinc-900 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-      } ${className}`}
-    >
-      <span aria-live="polite">{copied ? "Copied ✓" : label}</span>
+    <button type="button" onClick={copy} className={`${primary ? primaryButtonClass : secondaryButtonClass} ${className}`}>
+      <span aria-live="polite" className="inline-flex items-center gap-2">
+        {copied && <Check size={16} strokeWidth={1.5} aria-hidden="true" />}
+        {copied ? "Copied" : label}
+      </span>
     </button>
   );
 }
