@@ -2,10 +2,11 @@
 
 import { z } from "zod";
 import { adjustmentToColumns } from "@/lib/adjustments";
+import type { BillSummary } from "@/lib/bill-summary";
 import { createBillSchema, hostAuthSchema, slugSchema } from "@/lib/schemas";
 import { type ActionResult, runAction } from "@/lib/server/action";
 import { isHost } from "@/lib/server/auth";
-import { type BillSnapshot, getBillSnapshot } from "@/lib/server/bills";
+import { type BillSnapshot, getBillSnapshot, getBillSummaries } from "@/lib/server/bills";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { db } from "@/lib/server/supabase";
 import { generateSlug, generateToken, hashToken } from "@/lib/server/tokens";
@@ -50,6 +51,14 @@ export async function createBill(input: unknown): Promise<ActionResult<{ slug: s
  */
 export async function refreshBill(input: unknown): Promise<ActionResult<BillSnapshot | null>> {
   return runAction(z.object({ slug: slugSchema }), input, ({ slug }) => getBillSnapshot(slug));
+}
+
+/**
+ * Summaries for the "Your bills" list on the home page. Public, like the bill pages: the
+ * device already holds each slug, and the summaries name no participants.
+ */
+export async function listBills(input: unknown): Promise<ActionResult<BillSummary[]>> {
+  return runAction(z.object({ slugs: z.array(slugSchema).max(50) }), input, ({ slugs }) => getBillSummaries(slugs));
 }
 
 /** Lets the page tell a valid host link from a stale or mistyped one (FR-10). */

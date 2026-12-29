@@ -1,4 +1,5 @@
 import { CreateBillForm } from "./create-bill-form";
+import { YourBills } from "./your-bills";
 
 export default function Home() {
   return (
@@ -8,6 +9,7 @@ export default function Home() {
         <h1 className="text-[28px] font-medium leading-tight text-ink text-balance">Split the bill by what everyone had</h1>
         <p className="text-ink-2">Add the items, share the link, and everyone taps what they had. No sign-up.</p>
       </header>
+      <YourBills />
       <CreateBillForm />
     </main>
   );

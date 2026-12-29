@@ -115,6 +115,62 @@ export function decodeIdentity(value: string | null): ParticipantIdentity | null
   return participantId && token && rest.length === 0 ? { participantId, token } : null;
 }
 
+// Saved bills -------------------------------------------------------------------------------
+
+/** A bill this device can get back into: as its host, as a participant, or both. */
+export interface SavedBill {
+  slug: string;
+  isHost: boolean;
+  participantId: string | null;
+}
+
+const SAVED_KEY = /^splicd:(host|participant):([0-9A-Za-z]{8,24})$/;
+
+function storedKeys(): string[] {
+  const keys = new Set(memory.keys());
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key) keys.add(key);
+    }
+  } catch {
+    // Storage unavailable; the in-memory copies are all there is.
+  }
+  return [...keys];
+}
+
+/**
+ * Every bill this device has a host or personal link for, as a JSON string so it can be
+ * compared between reads (useSyncExternalStore). Parse with parseSavedBills().
+ */
+export function readSavedBillsRaw(): string {
+  const bills = new Map<string, SavedBill>();
+  for (const key of storedKeys()) {
+    const match = SAVED_KEY.exec(key);
+    if (!match) continue;
+    const [, role, slug] = match;
+    const bill = bills.get(slug) ?? { slug, isHost: false, participantId: null };
+    if (role === "host" && read(key)) bill.isHost = true;
+    if (role === "participant") bill.participantId = decodeIdentity(read(key))?.participantId ?? null;
+    if (bill.isHost || bill.participantId) bills.set(slug, bill);
+  }
+  return JSON.stringify([...bills.values()].sort((a, b) => (a.slug < b.slug ? -1 : 1)));
+}
+
+export function parseSavedBills(raw: string): SavedBill[] {
+  try {
+    return JSON.parse(raw) as SavedBill[];
+  } catch {
+    return [];
+  }
+}
+
+/** Forgets a bill on this device: its host link and personal link both. */
+export function forgetBill(slug: string): void {
+  forgetHostToken(slug);
+  forgetParticipant(slug);
+}
+
 // Links -------------------------------------------------------------------------------------
 
 export function shareLink(slug: string): string {
