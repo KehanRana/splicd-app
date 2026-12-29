@@ -65,15 +65,15 @@ export type Database = {
       }
       bills: {
         Row: {
-          created_at: string
-          discount_kind: Database["public"]["Enums"]["adjustment_kind"]
-          discount_value: number
           bank_account_name: string | null
           bank_account_number: string | null
           bank_bsb: string | null
-          payid: string | null
+          created_at: string
+          discount_kind: Database["public"]["Enums"]["adjustment_kind"]
+          discount_value: number
           id: string
           payer_name: string
+          payid: string | null
           slug: string
           surcharge_kind: Database["public"]["Enums"]["adjustment_kind"]
           surcharge_value: number
@@ -84,15 +84,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          created_at?: string
-          discount_kind?: Database["public"]["Enums"]["adjustment_kind"]
-          discount_value?: number
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_bsb?: string | null
-          payid?: string | null
+          created_at?: string
+          discount_kind?: Database["public"]["Enums"]["adjustment_kind"]
+          discount_value?: number
           id?: string
           payer_name: string
+          payid?: string | null
           slug: string
           surcharge_kind?: Database["public"]["Enums"]["adjustment_kind"]
           surcharge_value?: number
@@ -102,15 +102,15 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          created_at?: string
-          discount_kind?: Database["public"]["Enums"]["adjustment_kind"]
-          discount_value?: number
           bank_account_name?: string | null
           bank_account_number?: string | null
           bank_bsb?: string | null
-          payid?: string | null
+          created_at?: string
+          discount_kind?: Database["public"]["Enums"]["adjustment_kind"]
+          discount_value?: number
           id?: string
           payer_name?: string
+          payid?: string | null
           slug?: string
           surcharge_kind?: Database["public"]["Enums"]["adjustment_kind"]
           surcharge_value?: number
@@ -277,13 +277,13 @@ export type Database = {
     Functions: {
       create_bill: {
         Args: {
+          p_bank_account_name?: string
+          p_bank_account_number?: string
+          p_bank_bsb?: string
           p_discount_kind?: Database["public"]["Enums"]["adjustment_kind"]
           p_discount_value?: number
           p_host_token_hash: string
           p_items: Json
-          p_bank_account_name?: string
-          p_bank_account_number?: string
-          p_bank_bsb?: string
           p_payer_name: string
           p_payid?: string
           p_slug: string

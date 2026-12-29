@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addItem, deleteItem, duplicateItem, removeParticipant, updateAdjustments, updateItem } from "@/app/actions/host";
+import {
+  addItem,
+  deleteItem,
+  duplicateItem,
+  removeParticipant,
+  updateAdjustments,
+  updateItem,
+  updatePayment,
+} from "@/app/actions/host";
 import { joinBill, setClaim } from "@/app/actions/participants";
 import { splitBill } from "@/lib/split";
 import { ok, snapshotOf, setupTestBills } from "./helpers";
@@ -21,6 +29,7 @@ describe("host controls", () => {
       await deleteItem({ ...asAlex, itemId }),
       await updateAdjustments({ ...asAlex, discount: { kind: "fixed", cents: 100 } }),
       await removeParticipant({ ...asAlex, participantId: alex.participant.id }),
+      await updatePayment({ ...asAlex, payment: { payId: "attacker@example.com" } }),
     ]) {
       expect(result).toMatchObject({ ok: false, code: "unauthorized" });
     }
