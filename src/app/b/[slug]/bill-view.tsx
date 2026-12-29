@@ -34,6 +34,7 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   // Whose claims a tap changes: yourself, or (for the host) whoever is picked in "Tap items for".
   const activeId = (isHost && participants.some((p) => p.id === claimForId) ? claimForId : null) ?? me?.id;
   const canClaim = !!activeId && !live.deleted && (activeId === me?.id ? !!identity : isHost);
+  const showTotalBar = canClaim && !editing;
 
   function onJoined(participant: JoinedRecord, token: string) {
     saveParticipant(bill.slug, { participantId: participant.id, token });
@@ -209,7 +210,76 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
         isHost={host.status === "host"}
         onTogglePaid={togglePaid}
       />
+
+      {showTotalBar && activeId && (
+        <>
+          {/* Room for the bar, so it never covers the end of the page. */}
+          <div aria-hidden="true" className="h-20" />
+          <YourTotalBar
+            label={activeId === me?.id ? "Your total" : `${nameOf.get(activeId)}'s total`}
+            totalCents={split.participants.find((p) => p.participantId === activeId)?.totalCents ?? 0}
+            itemCount={claims.filter((c) => c.participantId === activeId).length}
+            isPaid={participants.find((p) => p.id === activeId)?.isPaid ?? false}
+          />
+        </>
+      )}
     </div>
+  );
+}
+
+/**
+ * Pinned to the bottom while you tap items, so your total is always in view (inspired by
+ * Splitwise). Done takes you to where to pay, or to the summary if the host hasn't said.
+ */
+function YourTotalBar({
+  label,
+  totalCents,
+  itemCount,
+  isPaid,
+}: {
+  label: string;
+  totalCents: number;
+  itemCount: number;
+  isPaid: boolean;
+}) {
+  function done() {
+    const target = document.getElementById("pay") ?? document.getElementById("summary-heading");
+    if (!target) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    target.focus({ preventScroll: true });
+  }
+
+  return (
+    <section
+      aria-label={label}
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur-sm"
+    >
+      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-4 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+        <div className="min-w-0">
+          <p className="text-xs text-ink-3">{label}</p>
+          <p className="flex items-baseline gap-2">
+            {/* Announced politely as taps change it. */}
+            <span aria-live="polite" className="font-mono text-xl font-medium tabular-nums text-ink">
+              {formatCents(totalCents)}
+            </span>
+            <span className="text-xs text-ink-3">
+              {itemCount === 0 ? "Tap what you had" : `${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+            </span>
+          </p>
+        </div>
+        {isPaid ? (
+          <span className="inline-flex h-11 items-center gap-1.5 px-2 text-sm text-ok">
+            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
+            Paid
+          </span>
+        ) : (
+          <button type="button" onClick={done} disabled={itemCount === 0} className={`${primaryButtonClass} px-6`}>
+            Done
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

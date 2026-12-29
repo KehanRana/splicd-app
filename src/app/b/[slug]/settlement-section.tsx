@@ -41,7 +41,7 @@ export function SettlementSection({
   return (
     <section aria-labelledby="summary-heading" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="summary-heading" className="text-base font-medium text-ink">
+        <h2 id="summary-heading" tabIndex={-1} className="scroll-mt-6 text-base font-medium text-ink focus:outline-none">
           Who owes {bill.payerName}
         </h2>
         {settlement.owingCount > 0 && (
@@ -194,7 +194,12 @@ function PayCard({
 }) {
   const ref = reference.length > REFERENCE_MAX ? reference.slice(0, REFERENCE_MAX).trimEnd() : reference;
   return (
-    <section aria-labelledby="pay-heading" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+    <section
+      id="pay"
+      tabIndex={-1}
+      aria-labelledby="pay-heading"
+      className="flex scroll-mt-6 flex-col gap-3 rounded-xl border border-line bg-surface p-4 focus:outline-none"
+    >
       <h3 id="pay-heading" className="font-medium text-ink">
         Pay {payerName}
       </h3>
