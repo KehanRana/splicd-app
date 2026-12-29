@@ -1,8 +1,10 @@
 "use client";
 
-import { Check, CircleDashed } from "lucide-react";
+import { Check, ChevronRight, CircleDashed } from "lucide-react";
+import { type ReactNode, useId, useState } from "react";
 import { Docket, DocketLine } from "@/app/docket";
 import type { BillSnapshot } from "@/lib/bill-snapshot";
+import { type Breakdown, type ExtraKind, breakdowns } from "@/lib/breakdown";
 import { shareLink } from "@/lib/bill-session";
 import { formatBps, formatCents } from "@/lib/money";
 import { type PaymentDetails, formatBsb, formatPayId, hasPaymentDetails } from "@/lib/payment";
@@ -37,6 +39,12 @@ export function SettlementSection({
 }) {
   const { bill } = snapshot;
   const settlement = settle(snapshot, split);
+  const byPerson = breakdowns(snapshot, split);
+  const extraLabels: Record<ExtraKind, string> = {
+    surcharge: adjustmentLabel("Surcharge", bill.surcharge),
+    tax: adjustmentLabel("Tax", bill.tax),
+    discount: adjustmentLabel("Discount", bill.discount),
+  };
 
   return (
     <section aria-labelledby="summary-heading" className="flex flex-col gap-3">
@@ -58,28 +66,21 @@ export function SettlementSection({
         ) : (
           <ul className="-my-3 flex flex-col divide-y divide-dashed divide-line-strong">
             {settlement.rows.map((row) => (
-              <li key={row.participantId} className="flex min-h-16 items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-sans text-[15px] text-ink">
-                    {row.displayName}
-                    {row.participantId === meId && <span className="text-ink-3"> (you)</span>}
-                  </p>
-                  {/* The body face here: monospace is too wide to fit beside the amount on a phone. */}
-                  <p className="truncate font-sans text-xs tabular-nums text-ink-3">
-                    Items {formatCents(row.subtotalCents)}
-                    {row.adjustmentCents !== 0 && <> · Extras {signedCents(row.adjustmentCents)}</>}
-                  </p>
-                </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <span className="text-[15px] font-medium text-ink">{formatCents(row.totalCents)}</span>
+              <SettlementRow
+                key={row.participantId}
+                row={row}
+                isMe={row.participantId === meId}
+                breakdown={byPerson.get(row.participantId)}
+                extraLabels={extraLabels}
+                paidStatus={
                   <PaidStatus
                     isPayer={row.isPayer}
                     isPaid={row.isPaid}
                     name={row.displayName}
                     onToggle={isHost ? () => onTogglePaid(row.participantId, !row.isPaid) : undefined}
                   />
-                </div>
-              </li>
+                }
+              />
             ))}
           </ul>
         )}
@@ -217,5 +218,100 @@ function PayCard({
       )}
       <CopyField label="Reference" value={ref} mono={false} />
     </section>
+  );
+}
+
+/**
+ * One person on the docket. Tap the name to see exactly where their total comes from: each
+ * item and their share of it, then their share of each extra (inspired by Splitwise).
+ */
+function SettlementRow({
+  row,
+  isMe,
+  breakdown,
+  extraLabels,
+  paidStatus,
+}: {
+  row: { participantId: string; displayName: string; subtotalCents: number; adjustmentCents: number; totalCents: number };
+  isMe: boolean;
+  breakdown: Breakdown | undefined;
+  extraLabels: Record<ExtraKind, string>;
+  paidStatus: ReactNode;
+}) {
+  // Your own row starts open: it's the one you came to check.
+  const [open, setOpen] = useState(isMe);
+  const panelId = useId();
+
+  return (
+    <li className="py-3">
+      <div className="flex items-center justify-between gap-3">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+          className="-my-1 flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left"
+        >
+          <ChevronRight
+            size={16}
+            strokeWidth={1.5}
+            aria-hidden="true"
+            className={`shrink-0 text-ink-3 transition-transform duration-150 ease-out ${open ? "rotate-90" : ""}`}
+          />
+          <span className="min-w-0">
+            <span className="block truncate font-sans text-[15px] text-ink">
+              {row.displayName}
+              {isMe && <span className="text-ink-3"> (you)</span>}
+            </span>
+            {!open && (
+              // The body face here: monospace is too wide to fit beside the amount on a phone.
+              <span className="block truncate font-sans text-xs tabular-nums text-ink-3">
+                Items {formatCents(row.subtotalCents)}
+                {row.adjustmentCents !== 0 && <> · Extras {signedCents(row.adjustmentCents)}</>}
+              </span>
+            )}
+          </span>
+        </button>
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="text-[15px] font-medium text-ink">{formatCents(row.totalCents)}</span>
+          {paidStatus}
+        </div>
+      </div>
+
+      {open && breakdown && (
+        <div id={panelId} className="mt-2 pl-6 text-xs">
+          {breakdown.items.length === 0 ? (
+            <p className="font-sans text-ink-3">Nothing claimed yet</p>
+          ) : (
+            <dl className="flex flex-col gap-1.5">
+              {breakdown.items.map((item) => (
+                <div key={item.itemId} className="flex items-baseline justify-between gap-3 text-ink-2">
+                  <dt className="min-w-0 font-sans">
+                    <span className="break-words">{item.name}</span>
+                    {item.sharedWith > 1 && <span className="text-ink-3"> · split {item.sharedWith} ways</span>}
+                  </dt>
+                  <dd className="shrink-0">{formatCents(item.cents)}</dd>
+                </div>
+              ))}
+              {breakdown.extras.length > 0 && (
+                <>
+                  <hr className="docket-rule my-1" />
+                  <div className="flex items-baseline justify-between gap-3 text-ink-2">
+                    <dt className="font-sans">Subtotal</dt>
+                    <dd>{formatCents(breakdown.subtotalCents)}</dd>
+                  </div>
+                  {breakdown.extras.map((extra) => (
+                    <div key={extra.kind} className="flex items-baseline justify-between gap-3 text-ink-2">
+                      <dt className="font-sans">{extraLabels[extra.kind]}</dt>
+                      <dd>{signedCents(extra.cents)}</dd>
+                    </div>
+                  ))}
+                </>
+              )}
+            </dl>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
