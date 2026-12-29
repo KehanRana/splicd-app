@@ -1,9 +1,9 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useId, useState, useTransition } from "react";
 import { addItem, deleteItem, duplicateItem, removeParticipant, updateAdjustments, updateItem } from "@/app/actions/host";
 import { joinBill, reissueParticipantLink } from "@/app/actions/participants";
+import { useFeedback } from "@/app/feedback";
 import {
   AdjustmentFields,
   type AdjustmentDrafts,
@@ -81,6 +81,7 @@ type Run = <T>(action: Promise<ActionResult<T>>, onSuccess: (data: T) => void) =
 // Items -------------------------------------------------------------------------------------
 
 function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) {
+  const { toast } = useFeedback();
   const { bill, items, claims } = snapshot;
   const billId = bill.id;
   const auth = { billId, hostToken };
@@ -102,18 +103,20 @@ function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) 
               canDelete={items.length > 1}
               canDuplicate={!full}
               onSave={(patch) =>
-                run(updateItem({ ...auth, itemId: item.id, ...patch }), (record) =>
-                  apply({ table: "items", op: "UPDATE", record }),
-                )
+                run(updateItem({ ...auth, itemId: item.id, ...patch }), (record) => {
+                  apply({ table: "items", op: "UPDATE", record });
+                  toast(`Saved “${record.name}”`);
+                })
               }
               onDuplicate={() =>
-                run(duplicateItem({ ...auth, itemId: item.id }), (record) =>
-                  apply({ table: "items", op: "INSERT", record }),
-                )
+                run(duplicateItem({ ...auth, itemId: item.id }), (record) => {
+                  apply({ table: "items", op: "INSERT", record });
+                  toast(`Duplicated “${record.name}”`);
+                })
               }
               onDelete={() => {
                 apply({ table: "items", op: "DELETE", record: itemRecord(billId, item) });
-                return run(deleteItem({ ...auth, itemId: item.id }), () => {});
+                return run(deleteItem({ ...auth, itemId: item.id }), () => toast(`Deleted “${item.name}”`));
               }}
             />
           </li>
@@ -124,7 +127,10 @@ function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) 
       ) : (
         <AddItemForm
           onAdd={(name, priceCents) =>
-            run(addItem({ ...auth, name, priceCents }), (record) => apply({ table: "items", op: "INSERT", record }))
+            run(addItem({ ...auth, name, priceCents }), (record) => {
+              apply({ table: "items", op: "INSERT", record });
+              toast(`Added “${record.name}”`);
+            })
           }
         />
       )}
@@ -153,6 +159,7 @@ function EditableItem({
 }) {
   const [name, setName] = useState(item.name);
   const [price, setPrice] = useState((item.priceCents / 100).toFixed(2));
+  const { confirm } = useFeedback();
   const [pending, startTransition] = useTransition();
 
   const priceCents = parseDollarsToCents(price);
@@ -171,9 +178,16 @@ function EditableItem({
     });
   }
 
-  function remove() {
-    const warning = claimCount > 0 ? ` ${claimCount} ${claimCount === 1 ? "person has" : "people have"} claimed it.` : "";
-    if (!window.confirm(`Delete “${item.name}”?${warning}`)) return;
+  async function remove() {
+    const claimed =
+      claimCount > 0 ? ` ${claimCount} ${claimCount === 1 ? "person has" : "people have"} claimed it.` : "";
+    const ok = await confirm({
+      title: `Delete “${item.name}”?`,
+      body: `It comes off the bill for everyone.${claimed}`,
+      confirmLabel: "Delete item",
+      tone: "danger",
+    });
+    if (!ok) return;
     startTransition(async () => {
       await onDelete();
     });
@@ -314,7 +328,7 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
   const { bill } = snapshot;
   const id = useId();
   const [drafts, setDrafts] = useState(() => draftsFor(bill));
-  const [saved, setSaved] = useState(false);
+  const { toast } = useFeedback();
   const [pending, startTransition] = useTransition();
   const parsed = parseAdjustments(drafts);
   const invalid = Object.values(parsed).includes("invalid");
@@ -325,7 +339,7 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
     if (invalid) return;
     const value = (a: (typeof parsed)[keyof typeof parsed]) => (a === "invalid" ? null : a);
     startTransition(async () => {
-      const ok = await run(
+      await run(
         updateAdjustments({
           billId: bill.id,
           hostToken,
@@ -333,9 +347,11 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
           tax: value(parsed.tax),
           discount: value(parsed.discount),
         }),
-        (record) => apply({ table: "bills", op: "UPDATE", record }),
+        (record) => {
+          apply({ table: "bills", op: "UPDATE", record });
+          toast("Saved surcharge, tax and discount");
+        },
       );
-      setSaved(ok);
     });
   }
 
@@ -349,22 +365,11 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
           idPrefix={id}
           drafts={drafts}
           parsed={parsed}
-          onChange={(key, patch) => {
-            setSaved(false);
-            setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }));
-          }}
+          onChange={(key, patch) => setDrafts((prev) => ({ ...prev, [key]: { ...prev[key], ...patch } }))}
         />
-        <div className="mt-3 flex items-center gap-3">
-          <button type="submit" disabled={!changed || invalid || pending} className={primaryButton}>
-            {pending ? "Saving…" : "Save changes"}
-          </button>
-          {saved && !changed && (
-            <span role="status" className="inline-flex items-center gap-1.5 text-sm text-ok">
-              <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-              Saved
-            </span>
-          )}
-        </div>
+        <button type="submit" disabled={!changed || invalid || pending} className={`${primaryButton} mt-3`}>
+          {pending ? "Saving…" : "Save changes"}
+        </button>
       </form>
     </section>
   );
@@ -378,24 +383,40 @@ function PeopleEditor({ snapshot, hostToken, meId, apply, run }: Props & { run: 
   // Fresh personal links to hand out, by participant id. Tokens are only ever shown once.
   const [links, setLinks] = useState<Record<string, string>>({});
   const [pending, startTransition] = useTransition();
+  const { confirm, toast } = useFeedback();
 
   const remember = (participantId: string, token: string) =>
     setLinks((prev) => ({ ...prev, [participantId]: personalLink(bill.slug, { participantId, token }) }));
 
-  function remove(p: SnapshotParticipant) {
-    const self = p.id === meId ? " That's you on this device." : "";
-    if (!window.confirm(`Remove ${p.displayName} from the bill? Their claims will be removed too.${self}`)) return;
+  async function remove(p: SnapshotParticipant) {
+    const self = p.id === meId ? " That's you on this phone." : "";
+    const ok = await confirm({
+      title: `Remove ${p.displayName}?`,
+      body: `Their claims come off the bill too, and their personal link stops working.${self}`,
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (!ok) return;
     apply({ table: "participants", op: "DELETE", record: participantRecord(bill.id, p) });
     startTransition(async () => {
-      await run(removeParticipant({ ...auth, participantId: p.id }), () => {});
+      await run(removeParticipant({ ...auth, participantId: p.id }), () => toast(`Removed ${p.displayName}`));
     });
   }
 
-  function newLink(p: SnapshotParticipant) {
-    const self = p.id === meId ? " This device will stop working as you until you open the new link." : "";
-    if (!window.confirm(`Make a new personal link for ${p.displayName}? Their old link will stop working.${self}`)) return;
+  async function newLink(p: SnapshotParticipant) {
+    const self = p.id === meId ? " This phone stops working as you until you open the new link." : "";
+    const ok = await confirm({
+      title: `New link for ${p.displayName}?`,
+      body: `Their current link stops working, on every phone they've used it on.${self}`,
+      confirmLabel: "Make new link",
+      tone: "danger",
+    });
+    if (!ok) return;
     startTransition(async () => {
-      await run(reissueParticipantLink({ ...auth, participantId: p.id }), (data) => remember(data.participantId, data.token));
+      await run(reissueParticipantLink({ ...auth, participantId: p.id }), (data) => {
+        remember(data.participantId, data.token);
+        toast(`New link ready for ${p.displayName}`);
+      });
     });
   }
 
@@ -440,6 +461,7 @@ function PeopleEditor({ snapshot, hostToken, meId, apply, run }: Props & { run: 
             run(joinBill({ billId: bill.id, displayName }), (data) => {
               apply({ table: "participants", op: "INSERT", record: data.participant });
               remember(data.participant.id, data.token);
+              toast(`Added ${data.participant.display_name}`);
             })
           }
         />

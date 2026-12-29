@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useFeedback } from "@/app/feedback";
 import { primaryButtonClass, secondaryButtonClass } from "@/app/styles";
 import { hostLink, shareLink } from "@/lib/bill-session";
 import type { HostSession } from "./use-host-session";
@@ -51,6 +52,7 @@ export function CopyButton({
   primary?: boolean;
   className?: string;
 }) {
+  const { showText } = useFeedback();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -65,7 +67,11 @@ export function CopyButton({
       timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard can be blocked (e.g. some in-app browsers); let the person copy it by hand.
-      window.prompt("Copy this link:", value);
+      void showText({
+        title: "Copy it from here",
+        body: "This browser won't let splicd copy for you. Press and hold the text, then choose Copy.",
+        text: value,
+      });
     }
   }
 

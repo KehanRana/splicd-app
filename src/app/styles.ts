@@ -20,3 +20,8 @@ export const secondaryButtonClass =
   "transition-[background-color,transform] duration-150 ease-out hover:bg-raised active:scale-[0.98] disabled:opacity-50";
 
 export const errorTextClass = "mt-1 text-sm text-danger";
+
+/** Solid red, for confirming something that can't be undone. */
+export const dangerButtonClass =
+  "inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-danger-fill px-4 text-sm font-medium text-white " +
+  "transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-[0.98] disabled:opacity-50";
