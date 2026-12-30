@@ -120,12 +120,12 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
         aria-labelledby="feedback-title"
-        className="m-auto w-[calc(100%-32px)] max-w-sm rounded-xl border border-line bg-surface p-0 text-ink shadow-[0_8px_24px_rgba(0,0,0,0.12)] backdrop:bg-black/40"
+        className="m-auto w-[calc(100%-32px)] max-w-sm rounded-3xl bg-surface p-0 text-ink backdrop:bg-black/45"
       >
         {request && (
-          <form method="dialog" className="flex flex-col gap-4 p-5">
+          <form method="dialog" className="flex flex-col gap-5 p-6">
             <div className="flex flex-col gap-2">
-              <h2 id="feedback-title" className="text-base font-medium">
+              <h2 id="feedback-title" className="text-xl font-bold leading-tight tracking-tight text-balance">
                 {request.title}
               </h2>
               {request.body && <div className="text-sm text-ink-2">{request.body}</div>}
@@ -140,11 +140,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 // Focused and selected on open, so a long press offers Copy straight away.
                 data-autofocus
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full resize-none rounded-lg border border-line-strong bg-raised p-3 text-sm text-ink focus:border-accent focus:outline-none"
+                className="w-full resize-none rounded-xl border border-transparent bg-raised p-3 text-sm text-ink focus:border-accent focus:outline-none"
               />
             )}
 
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-col-reverse gap-2 [&>button]:w-full">
               {request.kind === "confirm" ? (
                 <>
                   <button
@@ -182,15 +182,15 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <li
             key={t.id}
-            className="toast pointer-events-auto flex min-h-11 max-w-sm items-center gap-2 rounded-xl bg-ink py-2 pl-4 pr-2 text-sm text-bg shadow-[0_8px_24px_rgba(0,0,0,0.16)]"
+            className="toast pointer-events-auto flex min-h-11 max-w-sm items-center gap-2 rounded-full bg-ink py-1.5 pl-4 pr-1.5 text-sm font-semibold text-surface"
           >
-            <Check size={16} strokeWidth={1.5} aria-hidden="true" className="shrink-0 text-bg/70" />
+            <Check size={16} strokeWidth={2} aria-hidden="true" className="shrink-0 text-surface/70" />
             <span className="min-w-0 flex-1">{t.message}</span>
             <button
               type="button"
               onClick={() => dismissToast(t.id)}
               aria-label="Dismiss"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-bg/70 transition-colors duration-150 hover:text-bg"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-surface/70 transition-colors duration-150 hover:text-surface"
             >
               <X size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>

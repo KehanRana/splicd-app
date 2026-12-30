@@ -28,35 +28,34 @@ describe("billPreview", () => {
     // $34.00 + 10% ($3.40) - $2.00
     expect(preview.title).toBe("Sunday Lunch");
     expect(preview.description).toBe("Paid by Lemur · $35.40. Tap what you had and see what you owe.");
-    expect(preview.card.total).toBe("$35.40");
-    expect(preview.card.lines).toEqual([
-      { label: "2 items", amount: "$34.00" },
-      { label: "Surcharge 10%", amount: "$3.40" },
-      { label: "Discount", amount: "−$2.00" },
-    ]);
-  });
-
-  it("shows how much is still unclaimed", () => {
-    // Beer ($10.00) plus its share of extras is unclaimed.
-    expect(billPreview(snapshot).card.status).toEqual({ label: "Still to claim", amount: "$10.41", tone: "warn" });
+    expect(preview.card).toEqual({
+      kind: "bill",
+      title: "Sunday Lunch",
+      payerName: "Lemur",
+      total: "$35.40",
+      // Beer ($10.00) plus its share of extras is unclaimed.
+      meta: "2 items · $10.41 still to claim",
+      cta: "Tap what you had",
+    });
   });
 
   it("says when everything is claimed", () => {
     const all = { ...snapshot, claims: [...snapshot.claims, { itemId: "i2", participantId: "p1" }] };
-    expect(billPreview(all).card.status).toMatchObject({ label: "Everything’s claimed" });
+    expect(billPreview(all).card).toMatchObject({ meta: "2 items · everything’s claimed" });
   });
 
   it("never mentions who has joined", () => {
     expect(JSON.stringify(billPreview(snapshot))).not.toContain("Alex");
   });
 
-  it("uses a singular for one item", () => {
-    const one = { ...snapshot, items: snapshot.items.slice(0, 1), claims: [] };
-    expect(billPreview(one).card.lines[0].label).toBe("1 item");
+  it("uses a singular for one item, and says nothing about claims before anyone joins", () => {
+    const one = { ...snapshot, items: snapshot.items.slice(0, 1), participants: [], claims: [] };
+    expect(billPreview(one).card).toMatchObject({ meta: "1 item · $24.40 still to claim" });
+    const allClaimedNoOne = { ...snapshot, items: [], participants: [], claims: [] };
+    expect(billPreview(allClaimedNoOne).card).toMatchObject({ meta: "0 items" });
   });
 
-  it("has a home card whose sample lines add up", () => {
-    // $24.00 + $18.00 = $42.00, 10% = $4.20, total $46.20.
-    expect(HOME_PREVIEW.total).toBe("$46.20");
+  it("has a home card with the DESIGN.md tagline", () => {
+    expect(HOME_PREVIEW).toMatchObject({ kind: "home", headline: "Splitting bills as easily as splitting the dinner." });
   });
 });

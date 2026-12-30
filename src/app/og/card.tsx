@@ -1,56 +1,24 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
+import type { PreviewCard } from "@/lib/preview";
 
 /**
- * The link-preview card shown when a splicd link is pasted into a chat: the bill's name on
- * the left, its totals printed on a docket on the right, like the app's own summary.
+ * The link-preview card shown when a splicd link is pasted into a chat (DESIGN.md): black on
+ * white, the bill as a "Let's split…" sentence with its values in cobalt, and a cobalt circle.
  */
 
 export const OG_SIZE = { width: 1200, height: 630 };
 
 // Fonts don't depend on the request, so load them once per server instance.
 const fontFile = (name: string) => readFile(join(process.cwd(), "assets/fonts", name));
-const fonts = Promise.all([fontFile("Geist-Regular.ttf"), fontFile("Geist-Medium.ttf"), fontFile("GeistMono-Medium.ttf")]);
+const fonts = Promise.all([fontFile("PlusJakartaSans-Regular.woff"), fontFile("PlusJakartaSans-Bold.woff")]);
 
-// The app's light palette (src/app/globals.css). Previews are always light: chat apps show
-// them on their own backgrounds, and a white docket reads on both.
-const C = {
-  page: "#f4f4f5",
-  paper: "#ffffff",
-  ink: "#171717",
-  ink2: "#525252",
-  ink3: "#737373",
-  accent: "#047857",
-  warn: "#b45309",
-  line: "rgba(23, 23, 23, 0.16)",
-};
+// DESIGN.md's light palette. Previews are always light: chat apps show them on their own
+// backgrounds, and black on white reads on all of them.
+const C = { surface: "#ffffff", muted: "#f0ece6", ink: "#111111", inkMuted: "#7a7570", accent: "#1a4bff" };
 
-export type CardLine = { label: string; amount: string; tone?: "warn" | "muted" };
-
-export type CardContent = {
-  title: string;
-  subtitle: string;
-  lines: CardLine[];
-  total: string;
-  /** A line under the total, e.g. how much is still unclaimed. */
-  status?: CardLine;
-  cta: string;
-};
-
-const DOCKET_WIDTH = 400;
-const TOOTH = 16; // DOCKET_WIDTH must be a multiple of this.
-const LINE_HEIGHT = 44;
-
-/** A rectangle with a torn (zigzag) top and bottom edge, as an SVG path. */
-function docketPath(width: number, height: number) {
-  const half = TOOTH / 2;
-  let d = `M0 ${half}`;
-  for (let x = 0; x < width; x += TOOTH) d += ` L${x + half} 0 L${x + TOOTH} ${half}`;
-  d += ` L${width} ${height - half}`;
-  for (let x = width; x > 0; x -= TOOTH) d += ` L${x - half} ${height} L${x - TOOTH} ${height - half}`;
-  return `${d} Z`;
-}
+type Word = { text: string; accent?: boolean };
 
 /** Cuts long text at the last whole word that fits. */
 function shorten(text: string, max: number) {
@@ -60,102 +28,125 @@ function shorten(text: string, max: number) {
   return `${(lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }
 
-const toneColor = (tone?: CardLine["tone"]) => (tone === "warn" ? C.warn : tone === "muted" ? C.ink3 : C.ink2);
+const words = (text: string, accent = false): Word[] =>
+  text
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => ({ text: t, accent }));
 
-export async function renderCard(content: CardContent) {
-  const [regular, medium, mono] = await fonts;
-  const title = shorten(content.title, 60);
-  const titleSize = title.length > 40 ? 56 : title.length > 22 ? 64 : 76;
+/**
+ * The image renderer can't flow mixed styles inline, so the sentence is laid out word by word
+ * and wraps like ordinary text.
+ */
+function Sentence({ parts, size }: { parts: Word[]; size: number }) {
+  return (
+    // Narrow enough to stay clear of the cobalt circle in the top-right corner.
+    <div style={{ display: "flex", flexWrap: "wrap", columnGap: size * 0.26, rowGap: size * 0.08, maxWidth: 780 }}>
+      {parts.map((w, i) => (
+        <span
+          key={i}
+          style={{ fontSize: size, fontWeight: 700, letterSpacing: "-0.02em", lineHeight: 1.1, color: w.accent ? C.accent : C.ink }}
+        >
+          {w.text}
+        </span>
+      ))}
+    </div>
+  );
+}
 
-  const docketHeight = 48 + content.lines.length * LINE_HEIGHT + 32 + 56 + (content.status ? LINE_HEIGHT : 0) + 40;
+export async function renderCard(card: PreviewCard) {
+  const [regular, bold] = await fonts;
+
+  const parts =
+    card.kind === "bill"
+      ? [
+          ...words("Let’s split"),
+          ...words(shorten(card.title, 48), true),
+          ...words(`paid by ${shorten(card.payerName, 24)} for`),
+          { text: card.total, accent: true },
+        ]
+      : words(card.headline);
+  const length = parts.reduce((n, w) => n + w.text.length + 1, 0);
+  const size = length > 70 ? 60 : length > 48 ? 68 : 80;
+  const meta = card.kind === "bill" ? card.meta : card.subline;
 
   return new ImageResponse(
     (
       <div
         style={{
+          position: "relative",
           width: "100%",
           height: "100%",
           display: "flex",
-          alignItems: "center",
-          gap: 64,
+          flexDirection: "column",
+          justifyContent: "space-between",
           padding: "64px 72px",
-          background: C.page,
-          fontFamily: "Geist",
+          background: C.surface,
+          fontFamily: "Plus Jakarta Sans",
           color: C.ink,
+          overflow: "hidden",
         }}
       >
-        <div style={{ flex: 1, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 32, fontWeight: 500 }}>splicd</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
-            <div style={{ fontSize: titleSize, fontWeight: 500, lineHeight: 1.08, letterSpacing: "-0.02em" }}>{title}</div>
-            <div style={{ fontSize: 32, color: C.ink2 }}>{shorten(content.subtitle, 48)}</div>
-          </div>
-          <div style={{ fontSize: 30, fontWeight: 500, color: C.accent }}>{content.cta}</div>
+        {/* The cobalt circle from DESIGN.md's mockup, mostly off the top-right corner. */}
+        <div
+          style={{ position: "absolute", top: -170, right: -110, width: 420, height: 420, borderRadius: 9999, background: C.accent }}
+        />
+
+        <div style={{ fontSize: 36, fontWeight: 700, letterSpacing: "-0.02em" }}>splicd</div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+          <Sentence parts={parts} size={size} />
+          <div style={{ fontSize: 30, color: C.inkMuted }}>{meta}</div>
         </div>
 
-        <div style={{ position: "relative", display: "flex", width: DOCKET_WIDTH, height: docketHeight }}>
-          <svg
-            width={DOCKET_WIDTH}
-            height={docketHeight}
-            viewBox={`0 0 ${DOCKET_WIDTH} ${docketHeight}`}
-            style={{ position: "absolute", top: 0, left: 0 }}
-          >
-            <path d={docketPath(DOCKET_WIDTH, docketHeight)} fill={C.paper} stroke={C.line} strokeWidth={2} />
-          </svg>
+        {/* The app's main button: a muted pill with the round cobalt arrow. */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 20,
+            alignSelf: "flex-start",
+            padding: "10px 36px 10px 10px",
+            borderRadius: 9999,
+            background: C.muted,
+            fontSize: 30,
+            fontWeight: 700,
+          }}
+        >
           <div
             style={{
-              // The image renderer doesn't support `inset`, so size the box explicitly.
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: DOCKET_WIDTH,
-              height: docketHeight,
               display: "flex",
-              flexDirection: "column",
-              padding: "48px 36px 40px",
-              fontFamily: "Geist Mono",
-              fontSize: 26,
+              alignItems: "center",
+              justifyContent: "center",
+              width: 64,
+              height: 64,
+              borderRadius: 9999,
+              background: C.accent,
             }}
           >
-            {content.lines.map((line, i) => (
-              <div
-                key={i}
-                style={{ display: "flex", justifyContent: "space-between", gap: 24, height: LINE_HEIGHT, color: toneColor(line.tone) }}
-              >
-                <span style={{ fontFamily: "Geist" }}>{line.label}</span>
-                <span>{line.amount}</span>
-              </div>
-            ))}
-            <div style={{ display: "flex", borderTop: `2px dashed ${C.line}`, marginTop: 8, marginBottom: 24 }} />
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", height: 56, fontSize: 38 }}>
-              <span style={{ fontFamily: "Geist", fontWeight: 500, fontSize: 32 }}>Total</span>
-              <span style={{ fontWeight: 500 }}>{content.total}</span>
-            </div>
-            {content.status && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  gap: 24,
-                  height: LINE_HEIGHT,
-                  alignItems: "flex-end",
-                  color: toneColor(content.status.tone),
-                }}
-              >
-                <span style={{ fontFamily: "Geist" }}>{content.status.label}</span>
-                <span>{content.status.amount}</span>
-              </div>
-            )}
+            <svg
+              width="30"
+              height="30"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
           </div>
+          {card.cta}
         </div>
       </div>
     ),
     {
       ...OG_SIZE,
       fonts: [
-        { name: "Geist", data: regular, weight: 400, style: "normal" },
-        { name: "Geist", data: medium, weight: 500, style: "normal" },
-        { name: "Geist Mono", data: mono, weight: 500, style: "normal" },
+        { name: "Plus Jakarta Sans", data: regular, weight: 400, style: "normal" },
+        { name: "Plus Jakarta Sans", data: bold, weight: 700, style: "normal" },
       ],
       // Shown in chats long after the bill changes; let crawlers and CDNs refresh it hourly.
       headers: { "Cache-Control": "public, max-age=3600, s-maxage=3600" },

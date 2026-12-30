@@ -104,7 +104,7 @@ export function AdjustmentFields({
                 className={`${inputClass} text-right tabular-nums`}
                 value={draft.value}
                 onChange={(e) => onChange(key, { value: e.target.value })}
-                placeholder={draft.kind === "percent" ? "10" : "0.00"}
+                placeholder={draft.kind === "percent" ? "0" : "0.00"}
                 inputMode="decimal"
                 autoComplete="off"
                 aria-invalid={invalid}

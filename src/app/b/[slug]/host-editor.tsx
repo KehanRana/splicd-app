@@ -22,7 +22,16 @@ import {
   parsePaymentDraft,
   parseAdjustments,
 } from "@/app/form-controls";
-import { errorTextClass, inputClass, moneyInputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
+import {
+  errorTextClass,
+  inputClass,
+  moneyInputClass,
+  primaryButtonClass,
+  linkButtonClass,
+  secondaryButtonClass,
+  sectionLabelClass,
+} from "@/app/styles";
+import { Avatar } from "@/app/ui";
 import type { BillChange } from "@/lib/bill-changes";
 import type { BillSnapshot, SnapshotItem, SnapshotParticipant } from "@/lib/bill-snapshot";
 import { personalLink } from "@/lib/bill-session";
@@ -40,14 +49,16 @@ type Props = {
   onError: (message: string) => void;
 };
 
-const secondaryButton = `${secondaryButtonClass} shrink-0 px-3`;
+const secondaryButton = `${secondaryButtonClass} h-10 shrink-0 px-4`;
 const dangerButton =
-  "inline-flex h-11 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-surface px-3 text-sm font-medium text-danger " +
-  "transition-[background-color,transform] duration-150 ease-out hover:bg-danger-soft active:scale-[0.98] disabled:opacity-50";
-const primaryButton = `${primaryButtonClass} shrink-0`;
-const cardClass = "rounded-xl border border-line bg-surface p-4";
-const addCardClass = "rounded-xl border border-dashed border-line-strong p-4";
-const headingClass = "mb-3 text-base font-medium text-ink";
+  "inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-danger-soft px-4 text-sm font-semibold text-danger " +
+  "transition-[filter,transform] duration-150 ease-out hover:brightness-95 active:scale-[0.98] disabled:opacity-50";
+const primaryButton = `${primaryButtonClass} h-11 shrink-0`;
+/** Items and people: flat rows with a faint divider, no boxes (DESIGN.md). */
+const rowClass = "border-b border-line py-4";
+/** Forms that group several fields: flat on white, whitespace instead of a box (DESIGN.md). */
+const panelClass = "flex flex-col";
+const headingClass = `${sectionLabelClass} mb-1`;
 
 function itemRecord(billId: string, item: SnapshotItem) {
   return {
@@ -104,7 +115,7 @@ function ItemsEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }) 
       <h2 id="edit-items-heading" className={headingClass}>
         Items
       </h2>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col">
         {items.map((item, index) => (
           // Keyed on name and price too, so the inputs reset if the item changes on another device.
           <li key={`${item.id}:${item.name}:${item.priceCents}`}>
@@ -206,7 +217,7 @@ function EditableItem({
   }
 
   return (
-    <form onSubmit={save} className={cardClass}>
+    <form onSubmit={save} className={rowClass}>
       <div className="flex gap-2">
         <input
           className={`${inputClass} flex-1`}
@@ -233,15 +244,18 @@ function EditableItem({
       {(nameError || priceError) && (
         <p className={errorTextClass}>{nameError ?? priceError}</p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button type="submit" disabled={!changed || pending || !!nameError || !!priceError} className={primaryButton}>
-          Save
-        </button>
+      {/* Save appears once you've changed something; the rest stay quiet text actions. */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4">
+        {changed && (
+          <button type="submit" disabled={pending || !!nameError || !!priceError} className={`${primaryButton} h-10 px-5 text-sm`}>
+            Save
+          </button>
+        )}
         <button
           type="button"
           disabled={pending || !canDuplicate}
           onClick={() => startTransition(async () => void (await onDuplicate()))}
-          className={secondaryButton}
+          className={`${linkButtonClass} disabled:opacity-40`}
         >
           Duplicate
         </button>
@@ -250,7 +264,7 @@ function EditableItem({
           disabled={pending || !canDelete}
           onClick={remove}
           title={canDelete ? undefined : "A bill needs at least one item"}
-          className={dangerButton}
+          className={`${linkButtonClass} text-danger disabled:opacity-40`}
         >
           Delete
         </button>
@@ -288,7 +302,7 @@ function AddItemForm({ onAdd }: { onAdd: (name: string, priceCents: number) => P
   }
 
   return (
-    <form onSubmit={submit} noValidate className={`${addCardClass} mt-3`}>
+    <form onSubmit={submit} noValidate className={`${panelClass} mt-4`}>
       <p id={id} className="mb-3 text-sm font-medium text-ink">
         Add an item
       </p>
@@ -372,7 +386,7 @@ function AdjustmentsEditor({ snapshot, hostToken, apply, run }: Props & { run: R
       <h2 id={`${id}-heading`} className={headingClass}>
         Surcharge, tax &amp; discount
       </h2>
-      <form onSubmit={save} className={cardClass}>
+      <form onSubmit={save} className={panelClass}>
         <AdjustmentFields
           idPrefix={id}
           drafts={drafts}
@@ -419,7 +433,7 @@ function PaymentEditor({ snapshot, hostToken, apply, run }: Props & { run: Run }
       <h2 id={`${id}-heading`} className={headingClass}>
         How friends pay you
       </h2>
-      <form onSubmit={save} noValidate className={cardClass}>
+      <form onSubmit={save} noValidate className={panelClass}>
         <PaymentFields
           idPrefix={id}
           draft={draft}
@@ -485,13 +499,14 @@ function PeopleEditor({ snapshot, hostToken, meId, apply, run }: Props & { run: 
         People
       </h2>
       {participants.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col">
           {participants.map((p) => (
-            <li key={p.id} className={cardClass}>
+            <li key={p.id} className={rowClass}>
               <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate text-ink">
+                <span className="flex min-w-0 items-center gap-3 truncate font-semibold text-ink">
+                  <Avatar name={p.displayName} size="sm" />
                   {p.displayName}
-                  {p.id === meId && <span className="text-ink-3"> (you)</span>}
+                  {p.id === meId && <span className="font-normal text-ink-3"> (you)</span>}
                 </span>
                 <span className="flex gap-2">
                   <button type="button" disabled={pending} onClick={() => newLink(p)} className={secondaryButton}>
@@ -543,7 +558,7 @@ function AddPersonForm({ onAdd }: { onAdd: (displayName: string) => Promise<bool
   }
 
   return (
-    <form onSubmit={submit} className={`${addCardClass} mt-3`}>
+    <form onSubmit={submit} className={`${panelClass} mt-4`}>
       <p className="mb-3 text-sm font-medium text-ink">Add someone who isn&apos;t on their phone</p>
       <div className="flex gap-2">
         <input
