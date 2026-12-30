@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/b/[slug]">): Prom
 
 export default function BillPage({ params }: PageProps<"/b/[slug]">) {
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 pb-16 pt-8">
+    <main className="mx-auto w-full max-w-md flex-1 bg-surface px-5 pb-16 pt-4">
       <Suspense fallback={<BillSkeleton />}>
         <Bill params={params} />
       </Suspense>

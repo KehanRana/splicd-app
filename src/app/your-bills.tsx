@@ -133,12 +133,12 @@ function BillRow({ summary, saved }: { summary: BillSummary; saved: SavedBill })
         </span>
         <span className="truncate text-xs text-ink-3">
           {saved.isHost ? "Hosting" : "Joined"} · {DAY.format(new Date(summary.createdAt))} ·{" "}
-          <span className="font-mono tabular-nums">{formatCents(summary.totalCents)}</span>
+          <span className="tabular-nums">{formatCents(summary.totalCents)}</span>
           {summary.unclaimedCents > 0 && (
             <>
               {" · "}
               <span className="text-warn">
-                <span className="font-mono tabular-nums">{formatCents(summary.unclaimedCents)}</span> unclaimed
+                <span className="tabular-nums">{formatCents(summary.unclaimedCents)}</span> unclaimed
               </span>
             </>
           )}
@@ -157,7 +157,7 @@ function BillRow({ summary, saved }: { summary: BillSummary; saved: SavedBill })
 }
 
 function StatusText({ status }: { status: ReturnType<typeof billStatus> }) {
-  const amount = (cents: number) => <span className="font-mono tabular-nums">{formatCents(cents)}</span>;
+  const amount = (cents: number) => <span className="tabular-nums">{formatCents(cents)}</span>;
   switch (status.kind) {
     case "collect":
       return <span className="shrink-0 text-sm text-ink">{amount(status.cents)} to collect</span>;

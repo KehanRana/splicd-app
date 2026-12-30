@@ -140,7 +140,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
                 // Focused and selected on open, so a long press offers Copy straight away.
                 data-autofocus
                 onFocus={(e) => e.currentTarget.select()}
-                className="w-full resize-none rounded-lg border border-line-strong bg-raised p-3 font-mono text-sm text-ink focus:border-accent focus:outline-none"
+                className="w-full resize-none rounded-lg border border-line-strong bg-raised p-3 text-sm text-ink focus:border-accent focus:outline-none"
               />
             )}
 

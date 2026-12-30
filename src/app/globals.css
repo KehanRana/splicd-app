@@ -1,57 +1,75 @@
 @import "tailwindcss";
 
 /*
- * splicd's palette: a graphite ramp so people's bills carry the attention, one green accent
- * for the main action and your own claims, and toned semantic colours that only carry meaning.
- * Hairlines are the primary text colour at low opacity, so they work on every surface.
+ * splicd's palette (DESIGN.md): black type on white, a warm off-white canvas around the app on
+ * wide screens, one cobalt accent for editable values, your own share and the main action.
+ * Prefer whitespace to borders; --line is only for faint dividers. Dark mode mirrors it with
+ * warm near-blacks and a brighter cobalt so white text on it stays readable.
  */
 :root {
-  --bg: #fafafa;
+  --bg: #f7f4f0; /* canvas */
   --surface: #ffffff;
-  --raised: #f4f4f5;
-  --ink: #171717;
-  --ink-2: #525252;
-  --ink-3: #737373;
-  --line: color-mix(in srgb, var(--ink) 9%, transparent);
-  --line-strong: color-mix(in srgb, var(--ink) 16%, transparent);
+  --raised: #f0ece6; /* surface-muted: pill tracks, input fills, unselected chips */
+  --ink: #111111;
+  --ink-2: #4f4a45;
+  --ink-3: #7a7570;
+  --line: #ece8e2;
+  --line-strong: #ddd7cf;
 
-  --accent: #047857;
-  --accent-hover: #065f46;
+  --accent: #1a4bff;
+  --accent-hover: #1238d6;
   --on-accent: #ffffff;
-  --accent-ink: #047857;
-  --accent-soft: #ecf6f1;
+  --accent-ink: #1a4bff;
+  --accent-soft: #edf1ff;
 
   --ok: #15803d;
-  --warn: #b45309;
-  --warn-line: #e5b770;
-  --danger: #dc2626;
+  --warn: #a15c07;
+  --warn-line: #e5c48f;
+  --danger: #d92d20;
   --danger-soft: #fdeeee;
-  --danger-fill: #dc2626;
+  --danger-fill: #d92d20;
+  --live: #e5484d;
+
+  /* Initials avatars: soft fills, one per person, picked from their name. */
+  --av-1-bg: #dcf3e6; --av-1-fg: #17603a;
+  --av-2-bg: #fde2e4; --av-2-fg: #9b2c3a;
+  --av-3-bg: #dde6ff; --av-3-fg: #2340a8;
+  --av-4-bg: #fdebd3; --av-4-fg: #8a4b08;
+  --av-5-bg: #ece0fb; --av-5-fg: #5b2d91;
+  --av-6-bg: #d8f0f3; --av-6-fg: #0f5e68;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141415;
-    --surface: #19191b;
-    --raised: #232325;
-    --ink: #ededed;
-    --ink-2: #a1a1a6;
-    --ink-3: #85858b;
-    --line: color-mix(in srgb, var(--ink) 8%, transparent);
-    --line-strong: color-mix(in srgb, var(--ink) 14%, transparent);
+    --bg: #0d0c0b;
+    --surface: #161514;
+    --raised: #23211f;
+    --ink: #f4f1ec;
+    --ink-2: #c2bcb4;
+    --ink-3: #948e86;
+    --line: #2a2724;
+    --line-strong: #3a3632;
 
-    --accent: #0f7a58;
-    --accent-hover: #0d6a4d;
+    --accent: #3d63ff;
+    --accent-hover: #2f55f0;
     --on-accent: #ffffff;
-    --accent-ink: #4cc38a;
-    --accent-soft: #14271f;
+    --accent-ink: #8fa6ff;
+    --accent-soft: #1a2142;
 
     --ok: #4cc38a;
     --warn: #f0b44c;
     --warn-line: #6e5220;
-    --danger: #e5484d;
-    --danger-soft: #2a1617;
-    --danger-fill: #b42d31;
+    --danger: #ff6b61;
+    --danger-soft: #2c1615;
+    --danger-fill: #c4302a;
+    --live: #ff6b61;
+
+    --av-1-bg: #183527; --av-1-fg: #8fdcb2;
+    --av-2-bg: #3b1d22; --av-2-fg: #f5a9b3;
+    --av-3-bg: #1c2550; --av-3-fg: #a8bbff;
+    --av-4-bg: #3a2812; --av-4-fg: #f3c68d;
+    --av-5-bg: #2d1f45; --av-5-fg: #cfb2f6;
+    --av-6-bg: #14343a; --av-6-fg: #8fd6df;
     color-scheme: dark;
   }
 }
@@ -76,8 +94,8 @@
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-danger-fill: var(--danger-fill);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-live: var(--live);
+  --font-sans: var(--font-jakarta);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 

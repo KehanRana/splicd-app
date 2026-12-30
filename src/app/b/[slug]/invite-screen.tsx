@@ -2,7 +2,6 @@
 
 import { useId, useState, useTransition } from "react";
 import { joinBill } from "@/app/actions/participants";
-import { Docket } from "@/app/docket";
 import { errorTextClass, inputClass, primaryButtonClass } from "@/app/styles";
 import { formatCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
@@ -62,15 +61,16 @@ export function InviteScreen({
   const people = peopleCount === 0 ? "No one has joined yet" : `${peopleCount} ${peopleCount === 1 ? "person has" : "people have"} joined`;
 
   return (
-    <div className="flex flex-col gap-8 pt-4">
-      <Docket label="Bill">
-        <p className="font-sans text-sm text-ink-3">{payerName} paid for</p>
-        <h1 className="break-words font-sans text-[28px] font-medium leading-tight text-ink text-balance">{title}</h1>
-        <p className="text-3xl font-medium text-ink">{formatCents(totalCents)}</p>
-        <p className="font-sans text-sm text-ink-3">
+    <div className="flex flex-col gap-8 pt-12">
+      <div className="flex flex-col gap-3">
+        <h1 className="text-[32px] font-bold leading-[1.15] tracking-tight text-ink text-balance">
+          {payerName} invited you to split <span className="break-words text-accent-ink">{title}</span> for{" "}
+          <span className="tabular-nums text-accent-ink">{formatCents(totalCents)}</span>
+        </h1>
+        <p className="text-sm text-ink-3">
           {itemCount} {itemCount === 1 ? "item" : "items"} · {people}
         </p>
-      </Docket>
+      </div>
 
       {full ? (
         <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">

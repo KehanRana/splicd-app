@@ -93,7 +93,7 @@ export function AdjustmentFields({
                     type="button"
                     onClick={() => onChange(key, { kind })}
                     aria-pressed={draft.kind === kind}
-                    className="h-10 w-11 rounded-md font-mono text-sm text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
+                    className="h-10 w-11 rounded-md text-sm text-ink-3 transition-colors duration-150 hover:text-ink aria-pressed:bg-raised aria-pressed:font-medium aria-pressed:text-ink"
                   >
                     {kind === "percent" ? "%" : "$"}
                   </button>
@@ -101,7 +101,7 @@ export function AdjustmentFields({
               </div>
               <input
                 id={`${idPrefix}-${key}`}
-                className={`${inputClass} text-right font-mono tabular-nums`}
+                className={`${inputClass} text-right tabular-nums`}
                 value={draft.value}
                 onChange={(e) => onChange(key, { value: e.target.value })}
                 placeholder={draft.kind === "percent" ? "10" : "0.00"}
@@ -210,7 +210,7 @@ export function PaymentFields({
             <label htmlFor={`${idPrefix}-bsb`} className="mb-1 block text-xs text-ink-2">
               BSB
             </label>
-            <input {...field("bsb")} className={`${inputClass} font-mono tabular-nums`} placeholder="062-000" inputMode="numeric" />
+            <input {...field("bsb")} className={`${inputClass} tabular-nums`} placeholder="062-000" inputMode="numeric" />
           </div>
           <div className="min-w-0 flex-1">
             <label htmlFor={`${idPrefix}-accountNumber`} className="mb-1 block text-xs text-ink-2">
@@ -218,7 +218,7 @@ export function PaymentFields({
             </label>
             <input
               {...field("accountNumber")}
-              className={`${inputClass} font-mono tabular-nums`}
+              className={`${inputClass} tabular-nums`}
               placeholder="12345678"
               inputMode="numeric"
             />

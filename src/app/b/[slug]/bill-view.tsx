@@ -1,17 +1,33 @@
 "use client";
 
-import { Check, CircleDashed } from "lucide-react";
+import { ArrowLeft, Check } from "lucide-react";
+import Link from "next/link";
 import { useId, useState } from "react";
 import { setClaim, setPaid } from "@/app/actions/participants";
-import { errorTextClass, inputClass, primaryButtonClass, secondaryButtonClass } from "@/app/styles";
+import {
+  errorTextClass,
+  inputClass,
+  linkButtonClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  sectionLabelClass,
+} from "@/app/styles";
+import { ArrowButton, Avatar, AvatarStack } from "@/app/ui";
 import type { BillSnapshot, SnapshotParticipant } from "@/lib/bill-snapshot";
-import { type ParticipantIdentity, forgetParticipant, personalLink, saveParticipant } from "@/lib/bill-session";
+import {
+  type ParticipantIdentity,
+  forgetParticipant,
+  hostLink,
+  personalLink,
+  saveParticipant,
+  shareLink,
+} from "@/lib/bill-session";
 import { formatCents } from "@/lib/money";
 import { LIMITS } from "@/lib/schemas";
 import { type ItemSplit, splitBill } from "@/lib/split";
 import { HostEditor } from "./host-editor";
 import { SettlementSection } from "./settlement-section";
-import { CopyButton, SharePanel } from "./share-panel";
+import { InvalidHostLinkBanner, ShareIconButton, useCopy } from "./share-panel";
 import { InviteScreen, type JoinedRecord, useJoin } from "./invite-screen";
 import { useHasHostLink, useHostSession } from "./use-host-session";
 import { type Connection, useLiveBill } from "./use-live-bill";
@@ -102,11 +118,10 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   // only what both views share. Avoids flashing the full bill at a first-time visitor.
   if (!isClient) {
     return (
-      <div className="flex flex-col gap-2" aria-busy="true">
-        <h1 className="break-words text-[28px] font-medium leading-tight text-ink text-balance">{bill.title}</h1>
-        <p className="text-ink-2">
-          Paid by <span className="text-ink">{bill.payerName}</span> ·{" "}
-          <span className="font-mono tabular-nums">{formatCents(split.billTotalCents)}</span>
+      <div className="flex flex-col gap-2 pt-14" aria-busy="true">
+        <h1 className="break-words text-[30px] font-bold leading-tight tracking-tight text-ink text-balance">{bill.title}</h1>
+        <p className="text-sm text-ink-2">
+          Paid by {bill.payerName} · <span className="tabular-nums">{formatCents(split.billTotalCents)}</span>
         </p>
       </div>
     );
@@ -134,53 +149,70 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
     );
   }
 
+  const headline = editing
+    ? "Edit the bill."
+    : canClaim
+      ? activeId === me?.id
+        ? "Tap what you ate or shared."
+        : `Tap what ${nameOf.get(activeId!)} had.`
+      : isHost
+        ? "Review the amounts."
+        : "Here’s the bill.";
+
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-4">
-        <header className="flex flex-col gap-2">
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 break-words text-[28px] font-medium leading-tight text-ink text-balance">
-              {bill.title}
-            </h1>
-            <div className="flex shrink-0 items-center gap-3">
-              <ConnectionBadge connection={live.connection} />
-              {isHost && !live.deleted && (
+      <div className="flex flex-col gap-5">
+        <nav className="-mx-2 flex items-center justify-between gap-3" aria-label="Bill">
+          <Link
+            href="/"
+            className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink transition-colors duration-150 hover:bg-raised"
+          >
+            <ArrowLeft size={18} strokeWidth={2} aria-hidden="true" />
+            Bills
+          </Link>
+          <div className="flex items-center gap-2">
+            {isHost && !live.deleted && (
+              <>
+                <span className="rounded-full bg-raised px-3 py-1 text-xs font-semibold text-ink-2">Host mode</span>
                 <button
                   type="button"
                   aria-pressed={editing}
                   onClick={() => setEditing((e) => !e)}
-                  className={`${secondaryButtonClass} aria-pressed:bg-raised`}
+                  className={`${secondaryButtonClass} h-9 px-4 aria-pressed:bg-ink aria-pressed:text-surface`}
                 >
-                  {editing ? "Done" : "Edit bill"}
+                  {editing ? "Done" : "Edit"}
                 </button>
-              )}
-            </div>
+              </>
+            )}
+            <ShareIconButton url={shareLink(bill.slug)} title={bill.title} />
           </div>
-          <p className="text-ink-2">
-            Paid by <span className="text-ink">{bill.payerName}</span> ·{" "}
-            <span className="font-mono tabular-nums">{formatCents(split.billTotalCents)}</span>
+        </nav>
+
+        <header className="flex flex-col gap-2">
+          <h1 className="text-[30px] font-bold leading-[1.1] tracking-tight text-ink text-balance">{headline}</h1>
+          <p className="text-sm text-ink-2">
+            <span className="break-words">{bill.title}</span> • Paid by {bill.payerName}
           </p>
+          <ShareLinkLine slug={bill.slug} />
+          {host.status === "host" && <HostLinkLine slug={bill.slug} token={host.hostToken} />}
         </header>
 
+        {host.status === "invalid" && <InvalidHostLinkBanner />}
         {live.deleted && (
-          <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">
+          <p role="alert" className="rounded-2xl bg-danger-soft px-4 py-3 text-sm text-danger">
             The host deleted this bill
           </p>
         )}
-
-        <SharePanel slug={bill.slug} host={host} />
+        {notice && (
+          <p role="alert" className="rounded-2xl bg-raised px-4 py-3 text-sm text-ink">
+            {notice}
+          </p>
+        )}
       </div>
 
-      {notice && (
-        <p role="alert" className="rounded-lg border border-warn-line bg-surface p-3 text-sm text-ink">
-          {notice}
-        </p>
-      )}
-
-      {isClient &&
-        !live.deleted &&
+      {!live.deleted &&
         (me && identity ? (
-          <IdentityBar slug={bill.slug} me={me} identity={identity} onSignOut={() => forgetParticipant(bill.slug)} />
+          <IdentityLine slug={bill.slug} me={me} identity={identity} onSignOut={() => forgetParticipant(bill.slug)} />
         ) : (
           <JoinCard
             key={host.status}
@@ -202,48 +234,44 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
           onError={setNotice}
         />
       ) : (
-        <section aria-labelledby="items-heading" className="flex flex-col gap-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 id="items-heading" tabIndex={-1} className="text-base font-medium text-ink focus:outline-none">
-              Items
-            </h2>
-            {split.unclaimedTotalCents > 0 && (
-              <p className="flex items-center gap-1.5 text-sm text-warn">
-                <CircleDashed size={16} strokeWidth={1.5} aria-hidden="true" className="self-center" />
-                <span className="font-mono tabular-nums">{formatCents(split.unclaimedTotalCents)}</span> unclaimed
-              </p>
-            )}
-          </div>
-          {isHost && participants.length > 0 && (
-            <ClaimForPicker
+        <>
+          {participants.length > 0 && (
+            <AtTable
               participants={participants}
               meId={me?.id}
-              value={activeId}
-              onChange={setClaimForId}
+              activeId={activeId}
+              connection={live.connection}
+              onPick={isHost ? setClaimForId : undefined}
             />
           )}
-          {canClaim && (
-            <p className="text-sm text-ink-2">
-              {activeId === me?.id
-                ? "Tap everything you had or shared"
-                : `Tap everything ${nameOf.get(activeId!)} had or shared`}
-            </p>
-          )}
-          <ul className="flex flex-col gap-2">
-            {split.items.map((item, i) => (
-              <li key={item.itemId}>
-                <ItemCard
-                  name={items[i].name}
-                  split={item}
-                  meId={me?.id}
-                  activeId={activeId}
-                  nameOf={nameOf}
-                  onToggle={canClaim ? toggleClaim : undefined}
-                />
-              </li>
-            ))}
-          </ul>
-        </section>
+
+          <section aria-labelledby="items-heading" className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="items-heading" tabIndex={-1} className={`${sectionLabelClass} focus:outline-none`}>
+                Items
+              </h2>
+              {split.unclaimedTotalCents > 0 && (
+                <p className="text-xs text-ink-3">
+                  <span className="tabular-nums">{formatCents(split.unclaimedTotalCents)}</span> unclaimed
+                </p>
+              )}
+            </div>
+            <ul className="flex flex-col divide-y divide-line">
+              {split.items.map((item, i) => (
+                <li key={item.itemId}>
+                  <ItemRow
+                    name={items[i].name}
+                    split={item}
+                    meId={me?.id}
+                    activeId={activeId}
+                    nameOf={nameOf}
+                    onToggle={canClaim ? toggleClaim : undefined}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
       )}
 
       <SettlementSection
@@ -259,7 +287,7 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
           {/* Room for the bar, so it never covers the end of the page. */}
           <div aria-hidden="true" className="h-20" />
           <YourTotalBar
-            label={activeId === me?.id ? "Your total" : `${nameOf.get(activeId)}'s total`}
+            label={activeId === me?.id ? "Your share" : `${nameOf.get(activeId)}’s share`}
             totalCents={split.participants.find((p) => p.participantId === activeId)?.totalCents ?? 0}
             itemCount={claims.filter((c) => c.participantId === activeId).length}
             isPaid={participants.find((p) => p.id === activeId)?.isPaid ?? false}
@@ -270,111 +298,100 @@ export function BillView({ snapshot: initial }: { snapshot: BillSnapshot }) {
   );
 }
 
-/**
- * Pinned to the bottom while you tap items, so your total is always in view (inspired by
- * Splitwise). Done takes you to where to pay, or to the summary if the host hasn't said.
- */
-function YourTotalBar({
-  label,
-  totalCents,
-  itemCount,
-  isPaid,
+/** "splicd.app/b/x7k2p8 Copy link" under the headline. */
+function ShareLinkLine({ slug }: { slug: string }) {
+  const { copied, copy } = useCopy();
+  const url = shareLink(slug);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-ink-3">
+      <span className="break-all">{url.replace(/^https?:\/\//, "")}</span>
+      <button type="button" onClick={() => copy(url)} className={`${linkButtonClass} min-h-0 py-2`}>
+        {copied ? "Copied" : "Copy link"}
+      </button>
+    </p>
+  );
+}
+
+/** Hosts need their host link to manage the bill from another phone. */
+function HostLinkLine({ slug, token }: { slug: string; token: string }) {
+  const { copied, copy } = useCopy();
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 text-xs text-ink-3">
+      <span>Keep your host link private. You need it to edit from another phone.</span>
+      <button type="button" onClick={() => copy(hostLink(slug, token))} className={`${linkButtonClass} min-h-0 py-2 text-xs`}>
+        {copied ? "Copied" : "Save host link"}
+      </button>
+    </p>
+  );
+}
+
+/** "4 at table • live", then everyone's avatar. The host taps one to claim items for them. */
+function AtTable({
+  participants,
+  meId,
+  activeId,
+  connection,
+  onPick,
 }: {
-  label: string;
-  totalCents: number;
-  itemCount: number;
-  isPaid: boolean;
+  participants: SnapshotParticipant[];
+  meId: string | undefined;
+  activeId: string | undefined;
+  connection: Connection;
+  onPick?: (participantId: string) => void;
 }) {
-  function done() {
-    const target = document.getElementById("pay") ?? document.getElementById("summary-heading");
-    if (!target) return;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
-    target.focus({ preventScroll: true });
-  }
+  const status = {
+    live: <span className="text-live">live</span>,
+    connecting: <span>connecting…</span>,
+    offline: <span className="text-warn">reconnecting…</span>,
+  }[connection];
 
   return (
-    <section
-      aria-label={label}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface/95 shadow-[0_-8px_24px_rgba(0,0,0,0.06)] backdrop-blur-sm"
-    >
-      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-4 px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-        <div className="min-w-0">
-          <p className="text-xs text-ink-3">{label}</p>
-          <p className="flex items-baseline gap-2">
-            {/* Announced politely as taps change it. */}
-            <span aria-live="polite" className="font-mono text-xl font-medium tabular-nums text-ink">
-              {formatCents(totalCents)}
-            </span>
-            <span className="text-xs text-ink-3">
-              {itemCount === 0 ? "Tap what you had" : `${itemCount} ${itemCount === 1 ? "item" : "items"}`}
-            </span>
-          </p>
-        </div>
-        {isPaid ? (
-          <span className="inline-flex h-11 items-center gap-1.5 px-2 text-sm text-ok">
-            <Check size={16} strokeWidth={1.5} aria-hidden="true" />
-            Paid
-          </span>
-        ) : (
-          <button type="button" onClick={done} disabled={itemCount === 0} className={`${primaryButtonClass} px-6`}>
-            Done
-          </button>
-        )}
-      </div>
+    <section aria-labelledby="table-heading" className="flex flex-col gap-3">
+      <h2 id="table-heading" className={sectionLabelClass}>
+        <span className="tabular-nums">{participants.length}</span> at table •{" "}
+        <span role="status" className="normal-case tracking-normal">
+          {status}
+        </span>
+      </h2>
+      {onPick && <p className="-mt-1 text-xs text-ink-3">Tap a person to claim items for them</p>}
+      <ul className="-mx-1 flex gap-3 overflow-x-auto px-1 pb-1">
+        {participants.map((p) => {
+          const active = p.id === activeId;
+          const label = p.id === meId ? `${p.displayName} (you)` : p.displayName;
+          const body = (
+            <>
+              <Avatar name={p.displayName} size="md" ring={active} />
+              <span className={`max-w-16 truncate text-xs ${active ? "font-semibold text-ink" : "text-ink-2"}`}>
+                {p.id === meId ? "You" : p.displayName}
+              </span>
+            </>
+          );
+          return (
+            <li key={p.id} className="shrink-0">
+              {onPick ? (
+                <button
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={`Claim items for ${label}`}
+                  onClick={() => onPick(p.id)}
+                  className="flex min-w-14 flex-col items-center gap-1.5 rounded-xl py-1"
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="flex min-w-14 flex-col items-center gap-1.5 py-1" aria-label={label}>
+                  {body}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
 
-function ConnectionBadge({ connection }: { connection: Connection }) {
-  const label = { connecting: "Connecting…", live: "Live", offline: "Reconnecting…" }[connection];
-  return (
-    <span role="status" className="flex items-center gap-1.5 text-xs text-ink-3">
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${
-          connection === "live" ? "bg-ok" : connection === "offline" ? "bg-warn" : "bg-ink-3"
-        }`}
-      />
-      {label}
-    </span>
-  );
-}
-
-function ClaimForPicker({
-  participants,
-  meId,
-  value,
-  onChange,
-}: {
-  participants: SnapshotParticipant[];
-  meId: string | undefined;
-  value: string | undefined;
-  onChange: (participantId: string) => void;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center gap-3">
-      <label htmlFor={id} className="shrink-0 text-sm font-medium text-ink">
-        Tap items for
-      </label>
-      <select id={id} value={value ?? ""} onChange={(e) => onChange(e.target.value)} className={`${inputClass} min-w-0 flex-1`}>
-        {!value && (
-          <option value="" disabled>
-            Choose a person
-          </option>
-        )}
-        {participants.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.id === meId ? `${p.displayName} (you)` : p.displayName}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
-
-function ItemCard({
+function ItemRow({
   name,
   split,
   meId,
@@ -391,70 +408,67 @@ function ItemCard({
   onToggle?: (itemId: string, currentlyClaimed: boolean) => void;
 }) {
   const unclaimed = split.shares.length === 0;
-  const mine = split.shares.some((s) => s.participantId === activeId);
+  const activeShare = split.shares.find((s) => s.participantId === activeId);
+  const mine = !!activeShare;
+  const claimers = split.shares.map((s) => nameOf.get(s.participantId) ?? "");
 
   const body = (
     <>
-      <span className="flex items-start justify-between gap-3">
-        <span className="flex min-w-0 items-start gap-3 text-ink">
-          {onToggle && (
-            <span
-              aria-hidden="true"
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border transition-colors duration-150 ${
-                mine ? "border-accent bg-accent text-on-accent" : "border-line-strong bg-surface text-transparent"
-              }`}
-            >
-              <Check size={14} strokeWidth={2} />
-            </span>
-          )}
-          <span className="min-w-0 break-words">{name}</span>
+      {onToggle && (
+        <span
+          aria-hidden="true"
+          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-[6px] border-2 transition-colors duration-150 ${
+            mine ? "border-accent bg-accent text-on-accent" : "border-line-strong text-transparent"
+          }`}
+        >
+          <Check size={13} strokeWidth={3} />
         </span>
-        <span className="shrink-0 font-mono tabular-nums text-ink">{formatCents(split.priceCents)}</span>
-      </span>
-      <span className={`mt-2 flex flex-wrap gap-1.5 text-[13px] ${onToggle ? "pl-8" : ""}`}>
-        {unclaimed ? (
-          <span className="text-warn">
-            Unclaimed{onToggle && <span className="text-ink-3"> · tap if you had this</span>}
-          </span>
-        ) : (
-          split.shares.map((s) => (
-            <span
-              key={s.participantId}
-              className={`rounded-full px-2 py-0.5 ${
-                s.participantId === activeId ? "bg-surface font-medium text-accent-ink" : "bg-raised text-ink-2"
-              }`}
-            >
-              {s.participantId === meId ? "You" : nameOf.get(s.participantId)}{" "}
-              <span className="font-mono tabular-nums">{formatCents(s.cents)}</span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="min-w-0 break-words font-semibold text-ink">{name}</span>
+          <span className="shrink-0 font-semibold tabular-nums text-ink">{formatCents(split.priceCents)}</span>
+        </span>
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-3">
+          {unclaimed ? (
+            <span>
+              Unclaimed (<span className="tabular-nums">{formatCents(split.priceCents)}</span>)
             </span>
-          ))
-        )}
+          ) : (
+            <>
+              <span>Claimed by</span>
+              <AvatarStack names={claimers} />
+              <span className="sr-only">{claimers.join(", ")}</span>
+              {split.shares.length > 1 && <span>· Split {split.shares.length} ways</span>}
+              {activeShare && (
+                <span className="font-semibold text-accent-ink">
+                  · {activeId === meId ? "You" : nameOf.get(activeShare.participantId)}{" "}
+                  <span className="tabular-nums">{formatCents(activeShare.cents)}</span>
+                </span>
+              )}
+            </>
+          )}
+        </span>
       </span>
     </>
   );
 
-  const frame = `block min-h-14 w-full rounded-xl border p-4 text-left ${
-    mine
-      ? "border-accent/60 bg-accent-soft"
-      : unclaimed
-        ? "border-dashed border-warn-line bg-surface"
-        : "border-line bg-surface"
-  }`;
-
+  const frame = "flex min-h-14 w-full items-start gap-3 py-3.5 text-left";
   if (!onToggle) return <div className={frame}>{body}</div>;
   return (
     <button
       type="button"
       aria-pressed={mine}
       onClick={() => onToggle(split.itemId, mine)}
-      className={`${frame} transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong active:scale-[0.99]`}
+      className={`${frame} transition-[opacity,transform] duration-150 ease-out active:scale-[0.99]`}
     >
       {body}
     </button>
   );
 }
 
-function IdentityBar({
+/** "You're Alex", with your personal link for other phones. */
+function IdentityLine({
   slug,
   me,
   identity,
@@ -465,22 +479,27 @@ function IdentityBar({
   identity: ParticipantIdentity;
   onSignOut: () => void;
 }) {
+  const { copied, copy } = useCopy();
   return (
-    <section aria-label="You" className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-ink">
-          You&apos;re <span className="font-medium">{me.displayName}</span>
-        </p>
+    <section aria-label="You" className="flex items-center gap-3">
+      <Avatar name={me.displayName} size="md" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold text-ink">You’re {me.displayName}</p>
         <button
           type="button"
-          onClick={onSignOut}
-          className="h-11 px-2 text-sm text-ink-2 underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline"
+          onClick={() => copy(personalLink(slug, identity))}
+          className={`${linkButtonClass} min-h-0 py-1 text-xs`}
         >
-          Not you?
+          {copied ? "Copied your personal link" : "Copy my link for another phone"}
         </button>
       </div>
-      <p className="text-sm text-ink-2">To use another phone, open your personal link there. Keep it to yourself.</p>
-      <CopyButton text={() => personalLink(slug, identity)} label="Copy my personal link" className="w-full" />
+      <button
+        type="button"
+        onClick={onSignOut}
+        className="h-11 shrink-0 px-2 text-sm text-ink-3 underline-offset-2 transition-colors duration-150 hover:text-ink hover:underline"
+      >
+        Not you?
+      </button>
     </section>
   );
 }
@@ -503,22 +522,20 @@ function JoinCard({
 
   if (full) {
     return (
-      <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
+      <p className="text-sm text-ink-2">
         This bill already has {LIMITS.maxParticipants} people on it, so no one else can join.
       </p>
     );
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-2xl bg-raised p-4">
       <div className="flex flex-col gap-1">
-        <label htmlFor={inputId} className="font-medium text-ink">
+        <label htmlFor={inputId} className="font-semibold text-ink">
           {isHost ? "Did you eat too? Add yourself" : "Join to claim what you had"}
         </label>
         <p className="text-sm text-ink-2">
-          {isHost
-            ? "Add your name so your own items count towards the split"
-            : "Enter your name, then tap the items you had or shared"}
+          {isHost ? "So your own items count towards the split" : "Then tap the items you had or shared"}
         </p>
       </div>
       <div className="flex gap-2">
@@ -531,7 +548,7 @@ function JoinCard({
           autoComplete="given-name"
           aria-invalid={!!error}
           aria-describedby={error ? `${inputId}-error` : undefined}
-          className={`${inputClass} min-w-0 flex-1`}
+          className={`${inputClass} min-w-0 flex-1 bg-surface`}
         />
         <button type="submit" disabled={pending} className={`${primaryButtonClass} shrink-0 px-5`}>
           {pending ? "Joining…" : "Join"}
@@ -543,5 +560,56 @@ function JoinCard({
         </p>
       )}
     </form>
+  );
+}
+
+/**
+ * "Your share: $25.68" pinned to the bottom while you tap items. The arrow takes you to where
+ * to pay, or to the summary if the host hasn't said.
+ */
+function YourTotalBar({
+  label,
+  totalCents,
+  itemCount,
+  isPaid,
+}: {
+  label: string;
+  totalCents: number;
+  itemCount: number;
+  isPaid: boolean;
+}) {
+  function done() {
+    const target = document.getElementById("pay") ?? document.getElementById("summary-heading");
+    if (!target) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    target.focus({ preventScroll: true });
+  }
+
+  return (
+    <section aria-label={label} className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface">
+      <div className="mx-auto flex w-full max-w-md items-center justify-between gap-4 px-5 pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
+        <div className="min-w-0">
+          <p className="text-[17px] font-bold text-ink">
+            {label}:{" "}
+            {/* Announced politely as taps change it. */}
+            <span aria-live="polite" className="tabular-nums">
+              {formatCents(totalCents)}
+            </span>
+          </p>
+          <p className="text-xs text-ink-3">
+            {itemCount === 0 ? "Tap what you had" : `${itemCount} ${itemCount === 1 ? "item" : "items"}`}
+          </p>
+        </div>
+        {isPaid ? (
+          <span className="inline-flex h-12 items-center gap-1.5 px-2 text-sm font-semibold text-ok">
+            <Check size={16} strokeWidth={2} aria-hidden="true" />
+            Paid
+          </span>
+        ) : (
+          <ArrowButton aria-label="Done, show how to pay" onClick={done} disabled={itemCount === 0} />
+        )}
+      </div>
+    </section>
   );
 }

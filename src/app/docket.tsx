@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export function Docket({ children, label, className = "" }: { children: ReactNode; label: string; className?: string }) {
   return (
     <section aria-label={label} className={`docket ${className}`}>
-      <div className="docket-paper flex flex-col gap-2 px-4 font-mono text-sm tabular-nums">{children}</div>
+      <div className="docket-paper flex flex-col gap-2 px-4 text-sm tabular-nums">{children}</div>
     </section>
   );
 }
