@@ -17,6 +17,7 @@ import {
 } from "@/lib/bill-session";
 import { type BillSummary, billStatus } from "@/lib/bill-summary";
 import { formatCents } from "@/lib/money";
+import { sectionLabelClass } from "@/app/styles";
 
 const MAX_BILLS = 50;
 const DAY = new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short" });
@@ -65,31 +66,30 @@ export function YourBills() {
 
   return (
     <>
-      <section aria-labelledby="your-bills-heading" className="mb-10 flex flex-col gap-3">
-        <h2 id="your-bills-heading" className="text-base font-medium text-ink">
+      <section aria-labelledby="your-bills-heading" className="mb-10 flex flex-col gap-1">
+        <h2 id="your-bills-heading" className={sectionLabelClass}>
           Your bills
         </h2>
         {shown.length === 0 && status === "loading" && (
-          <ul className="flex flex-col gap-2" aria-busy="true" aria-label="Loading your bills">
+          <ul className="mt-2 flex flex-col gap-2" aria-busy="true" aria-label="Loading your bills">
             {saved.slice(0, 3).map((b) => (
-              <li key={b.slug} className="h-[72px] animate-pulse rounded-xl bg-raised" />
+              <li key={b.slug} className="h-14 animate-pulse rounded-2xl bg-raised" />
             ))}
           </ul>
         )}
         {shown.length === 0 && status === "error" && (
-          <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink-2">
+          <p className="py-3 text-sm text-ink-2">
             Couldn&apos;t load your bills. Check your connection, then refresh the page.
           </p>
         )}
         {shown.length > 0 && (
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-line">
             {shown.map((summary) => (
               <BillRow key={summary.slug} summary={summary} saved={savedBySlug.get(summary.slug)!} />
             ))}
           </ul>
         )}
       </section>
-      <h2 className="mb-4 text-base font-medium text-ink">New bill</h2>
     </>
   );
 }
@@ -122,13 +122,13 @@ function BillRow({ summary, saved }: { summary: BillSummary; saved: SavedBill })
   }
 
   return (
-    <li className="flex rounded-xl border border-line bg-surface">
+    <li className="flex">
       <Link
         href={`/b/${summary.slug}`}
-        className="flex min-w-0 flex-1 flex-col gap-1 rounded-l-xl py-3 pl-4 pr-2 transition-colors duration-150 hover:bg-raised"
+        className="flex min-h-16 min-w-0 flex-1 flex-col justify-center gap-1 py-3 pr-2 transition-opacity duration-150 hover:opacity-80"
       >
         <span className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-ink">{summary.title}</span>
+          <span className="truncate font-semibold text-ink">{summary.title}</span>
           <StatusText status={status} />
         </span>
         <span className="truncate text-xs text-ink-3">
@@ -148,7 +148,7 @@ function BillRow({ summary, saved }: { summary: BillSummary; saved: SavedBill })
         type="button"
         onClick={remove}
         aria-label={`Remove ${summary.title} from this list`}
-        className="flex w-11 shrink-0 items-center justify-center rounded-r-xl text-ink-3 transition-colors duration-150 hover:bg-raised hover:text-ink"
+        className="-mr-3 flex w-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors duration-150 hover:text-ink"
       >
         <X size={16} strokeWidth={1.5} aria-hidden="true" />
       </button>
@@ -160,9 +160,13 @@ function StatusText({ status }: { status: ReturnType<typeof billStatus> }) {
   const amount = (cents: number) => <span className="tabular-nums">{formatCents(cents)}</span>;
   switch (status.kind) {
     case "collect":
-      return <span className="shrink-0 text-sm text-ink">{amount(status.cents)} to collect</span>;
+      return <span className="shrink-0 text-sm font-semibold text-ink">{amount(status.cents)} to collect</span>;
     case "owe":
-      return <span className="shrink-0 text-sm text-ink">You owe {amount(status.cents)}</span>;
+      return (
+        <span className="shrink-0 text-sm font-semibold text-ink">
+          You owe <span className="text-accent-ink">{amount(status.cents)}</span>
+        </span>
+      );
     case "settled":
     case "paid":
       return (
